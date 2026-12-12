@@ -47,6 +47,10 @@ browser test project are the one extra step, only needed for tests:
 
 Notes:
 
+- Desktop dev commands load Electron before starting electron-vite. The first run
+  downloads the pinned binary if it is missing. Set `ELECTRON_EXEC_PATH` to use
+  an existing executable. `ELECTRON_SKIP_BINARY_DOWNLOAD` skips the download.
+  To install the runtime manually, run `pnpm --dir apps/emdash-desktop exec install-electron`.
 - App dev scripts hardcode `LOG_LEVEL=debug` and write the main-process log to
   `apps/emdash-desktop/.emdash-logs/emdash.log`.
 - Root `pnpm run dev` already includes every package watcher; the per-package
