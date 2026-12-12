@@ -964,6 +964,7 @@ export class SessionManager {
       cwd,
       sessionId: intent.sessionId ?? sessionId,
       options: configured.options,
+      ...(parsed.data.sessionMcp && { sessionMcp: parsed.data.sessionMcp }),
     };
     return {
       // Older intents provide no evidence that the initial queue is safe to retry.
@@ -1210,6 +1211,7 @@ function persistedIntentPayload(
     providerId: descriptor.providerId,
     cwd: descriptor.cwd,
     sessionId: descriptor.sessionId,
+    ...(descriptor.sessionMcp && { sessionMcp: descriptor.sessionMcp }),
     unstarted,
     initialQueueConsumed,
     configured: retained.configured,

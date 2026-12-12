@@ -62,6 +62,7 @@ import {
   XTERM_PTY_DEFAULT_ENV,
 } from '#services/pty/api';
 import { resolveTerminalShell } from '#services/pty/node';
+import { installSessionServers } from '#services/session-containers/mcp';
 import {
   activePolicy,
   startContainer,
@@ -694,6 +695,9 @@ export class TuiAgentsRuntime {
     const policy = this.deps.containerSettingsPath
       ? await activePolicy(this.deps.containerSettingsPath)
       : undefined;
+    const { sessionMcp } = config.input;
+    if (sessionMcp && policy?.preset.name !== sessionMcp.preset)
+      return fail('Restore the original container preset for this conversation.');
     if (policy && (onWindows || config.input.tmux))
       return fail('Container sessions require macOS or Linux with tmux disabled.');
     const spill =
@@ -763,6 +767,25 @@ export class TuiAgentsRuntime {
       const host = buildTerminalEnv({ baseEnv: await this.deps.env() });
       container = await startContainer(policy, config.input.cwd, host, envFor(command));
       try {
+        if (sessionMcp?.servers.length) {
+          const { providerId, providerVars } = config.input;
+          const behavior = this.deps.agentHost.get(providerId)?.behavior.mcp;
+          const result = await this.deps.agentHost
+            .readMcpServers(providerId, providerVars)
+            .catch(() => null);
+          if (!behavior || !result?.success)
+            throw new Error('Could not read the selected MCP registrations.');
+          const selected = container.selectMcp(sessionMcp, providerId, result.data);
+          try {
+            await installSessionServers(
+              container,
+              (fs, servers) => behavior.writeServers(fs, servers),
+              selected
+            );
+          } catch {
+            throw new Error('Could not install the selected MCP registrations in the container.');
+          }
+        }
         if (spill) await container.fs.writeFile('/tmp/emdash-prompt.md', spill);
         const launch = container.launch(
           [basename(command.command), ...command.args],

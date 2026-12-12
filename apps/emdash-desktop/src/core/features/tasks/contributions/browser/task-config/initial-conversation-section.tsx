@@ -1,4 +1,5 @@
 import { formatHostRef } from '@emdash/core/primitives/host/api';
+import type { SessionMcp } from '@emdash/core/primitives/session-containers/api';
 import type { AgentProviderId } from '@emdash/plugins/agents/types';
 import { ChatComposer } from '@emdash/ui/react/components';
 import type { CommandItem, MentionItem, PromptEditorRef } from '@emdash/ui/react/components';
@@ -54,6 +55,8 @@ import { cn } from '@core/primitives/styling/browser/cn';
 type RenderMentionIcon = NonNullable<Parameters<typeof ChatComposer>[0]['renderMentionIcon']>;
 
 export type InitialConversationState = {
+  sessionMcp?: SessionMcp;
+  setSessionMcp?: (value: SessionMcp) => void;
   provider: AgentProviderId | null;
   setProvider: (provider: AgentProviderId | null) => void;
   /** The provider may still change once the host's installed agents are known. */
@@ -117,11 +120,13 @@ export function useInitialConversationState(
   const [draftOptions, setDraftOptions] = useState(options.initialOptions);
   const [issueMentionContexts, setIssueMentionContexts] = useState<Record<string, string>>({});
 
+  const [sessionMcp, setSessionMcp] = useState<SessionMcp>();
   const [prevProjectId, setPrevProjectId] = useState(projectId);
   const [prevProviderId, setPrevProviderId] = useState(providerId);
   const projectChanged = projectId !== prevProjectId;
   const providerChanged = providerId !== prevProviderId;
 
+  if (projectChanged || providerChanged) setSessionMcp(undefined);
   if (projectChanged) {
     setPrevProjectId(projectId);
     setProviderOverride(null);
@@ -147,6 +152,8 @@ export function useInitialConversationState(
   const initialPromptSupported = useChatUi || agentSupportsInitialPromptDelivery(capabilities);
 
   return {
+    sessionMcp,
+    setSessionMcp,
     provider: providerId,
     setProvider: setProviderOverride,
     providerLoading: availabilityLoading,

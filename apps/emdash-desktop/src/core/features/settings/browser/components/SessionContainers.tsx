@@ -6,6 +6,7 @@ import {
 import { Button, Input, Select, Switch, Textarea } from '@emdash/ui/react/primitives';
 import { useEffect, useState } from 'react';
 import { getAppSettingsClient } from '@core/services/settings/api/client';
+import { profileDraft, parseProfile, SessionMcpProfiles } from './SessionMcpProfiles';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const words = (value: string) => value.split(/[\s,]+/).filter(Boolean);
@@ -28,6 +29,7 @@ function draft(p: ContainerPreset) {
     cidrs: p.cidrs.join(', '),
     forward: p.forward.join(', '),
     adapters: json(p.adapters),
+    mcpProfiles: (p.mcpProfiles ?? []).map(profileDraft),
     profile: p.aws?.profile ?? '',
     template: p.aws?.template ?? '',
     pod: !!kube,
@@ -50,6 +52,7 @@ function parseDraft(p: Draft) {
     cidrs: words(p.cidrs),
     forward: words(p.forward),
     adapters: JSON.parse(p.adapters),
+    mcpProfiles: p.mcpProfiles.map(parseProfile),
     aws: p.profile ? { profile: p.profile, template: p.template || undefined } : undefined,
     kubernetes: p.pod
       ? {
@@ -128,7 +131,7 @@ export function SessionContainers() {
     setPresets(presets.map((item, i) => (i === index ? { ...item, ...patch } : item)));
     setStatus('');
   };
-  function field(key: keyof Draft, label: string, multi = false) {
+  function field(key: Exclude<keyof Draft, 'mcpProfiles'>, label: string, multi = false) {
     const props = {
       value: String(p[key]),
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -177,7 +180,9 @@ export function SessionContainers() {
     } catch (error) {
       setStatus(
         error instanceof SyntaxError
-          ? 'Check the JSON in adapters, API grants and AWS templates.'
+          ? error.message.includes('MCP binding')
+            ? 'Check MCP mappings. Use one unique name=MCP_VARIABLE per line.'
+            : 'Check the JSON in adapters, API grants and AWS templates.'
           : 'Could not save container settings.'
       );
     } finally {
@@ -334,6 +339,10 @@ export function SessionContainers() {
               }
             />
           )}
+          <SessionMcpProfiles
+            profiles={p.mcpProfiles}
+            onChange={(mcpProfiles) => edit({ mcpProfiles })}
+          />
           <details>
             <summary className="cursor-pointer">ACP commands</summary>
             {field('adapters', 'In-image commands by provider (JSON)', true)}

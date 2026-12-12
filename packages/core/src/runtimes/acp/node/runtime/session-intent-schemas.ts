@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sessionMcpSchema } from '#primitives/session-containers/api';
 import {
   sessionConfigStateSchema,
   sessionMcpServerSchema,
@@ -20,6 +21,7 @@ const retainedPresentationSchema = z.object({
 export const persistedIntentV1Schema = z.object({
   version: z.literal('1'),
   conversationId: z.string(),
+  sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),
   sessionId: z.string().nullable(),

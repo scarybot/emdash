@@ -1,3 +1,4 @@
+import type { SessionMcp } from '@emdash/core/primitives/session-containers/api';
 import type { AgentProviderId } from '@emdash/plugins/agents/types';
 import type { AgentStatus } from '@core/primitives/agents/api';
 
@@ -33,6 +34,7 @@ export type Conversation = {
   model?: string;
   /** Initial queued prompts to deliver on first ACP spawn. Only present before sessionId is set. */
   initialQueue?: InitialQueuePrompt[];
+  sessionMcp?: SessionMcp;
   isInitialConversation: boolean | null;
   agentStatus?: AgentStatus | null;
   agentStatusSeen?: boolean;
@@ -117,6 +119,7 @@ export type CreateConversationParams = {
   initialSize?: { cols: number; rows: number };
   initialPrompt?: string;
   initialQueue?: InitialQueuePrompt[];
+  sessionMcp?: SessionMcp;
   /** Transport type: 'pty' (default) uses the terminal/PTY path; 'acp' uses the Agent Client Protocol. */
   type?: ConversationType;
 };

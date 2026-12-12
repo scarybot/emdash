@@ -35,9 +35,43 @@ a provider that can work offline.
 Docker mounts just the current workspace at its absolute path. A linked worktree's
 parent Git database remains outside that mount, so use Emdash's Git UI for those
 operations. The home directory is ephemeral. Provider history stored there, login state
-and native resume handles may be lost on stop, idle eviction or restart. Host MCP
-registrations, host shell setup, TUI hook callbacks and host Git credential helpers
-are unavailable inside the container.
+and native resume handles may be lost on stop, idle eviction or restart. Host shell
+setup, TUI hook callbacks and host Git credential helpers are unavailable inside the
+container.
+
+## Choose MCP servers for a conversation
+
+With a container preset active, open **Create Task** or **Create Conversation** and
+choose the agent. Expand **MCP servers** to see that agent's enabled registrations.
+Each starts **Off**. Choose **Original** to share a registration including its configured
+credentials, or choose one named profile per registration. This choice applies only
+to the new conversation. It grants no extra network access. Allow the destination in
+the preset first. Host and SSH sessions keep their existing provider behavior.
+
+For example, to use a single Grafana stdio registration across two clusters:
+
+1. Register the `grafana` server for Codex. Install its command in the agent image.
+   Keep cluster URLs and secrets out of command arguments, which all profiles reuse.
+2. In **Settings → General → Session containers → Manage presets**, edit the active
+   preset. Under **MCP profiles**, select **Add two Grafana examples**. Adjust the
+   agent ID, registration name and environment keys for your server. Save.
+3. Make `MCP_STAGING_URL`, `MCP_STAGING_TOKEN`, `MCP_PRODUCTION_URL` and `MCP_PRODUCTION_TOKEN`
+   available in the desktop user shell environment and restart Emdash. Keep these
+   names out of the preset's forwarded variables.
+4. Choose **staging** in one conversation and **production** in another. Each profile
+   replaces the entire registered environment. Use **Duplicate** to add another cluster.
+
+For HTTP or SSE, enable **HTTP or SSE** and supply the name of a variable holding the
+full endpoint URL. Provide replacement header mappings such as `Authorization=MCP_GRAFANA_AUTH`.
+The source variable contains the complete header value, including any Bearer prefix.
+
+Emdash saves the preset, registration and profile names with the conversation and resolves
+their current values on launch. Keep their meanings stable across edits. A missing profile,
+disabled registration, missing variable or different active preset blocks the selected launch.
+Chat requires adapter support for the selected transports. Terminal agents receive native
+configuration files under their temporary home. Configured tools and agents can read the
+credentials they receive. Provider-specific files in an image or workspace may independently
+enable other tools. Review those files before starting a session.
 
 ## Networking and Kubernetes
 

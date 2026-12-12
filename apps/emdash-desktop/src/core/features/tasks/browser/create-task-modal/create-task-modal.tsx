@@ -7,6 +7,7 @@ import {
   preferredIssueProvider,
 } from '@core/features/integrations/api/browser/integration-display';
 import { useConnectedIssueProviders } from '@core/features/integrations/api/browser/use-connected-issue-providers';
+import { SessionMcpPicker } from '@core/features/mcp/contributions/browser/session-mcp-picker';
 import {
   firstAvailableProjectId,
   getProjectStore,
@@ -189,7 +190,21 @@ export const CreateTaskModal = observer(function CreateTaskModal({
                 {
                   value: 'conversation',
                   label: 'Initial Conversation',
-                  content: <ConversationField />,
+                  content: (
+                    <>
+                      <ConversationField />
+                      {!initialConversation.connectionId &&
+                        initialConversation.provider &&
+                        initialConversation.setSessionMcp && (
+                          <SessionMcpPicker
+                            key={initialConversation.provider}
+                            providerId={initialConversation.provider}
+                            value={initialConversation.sessionMcp}
+                            onChange={initialConversation.setSessionMcp}
+                          />
+                        )}
+                    </>
+                  ),
                 },
                 {
                   value: 'workspace',

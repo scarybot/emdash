@@ -83,6 +83,12 @@ export class SessionMaterializer {
         return acpErr.spawnFailed(toSerializedError(error));
       }
     }
+    if (
+      input.sessionMcp &&
+      input.sessionMcp.preset !== connectionKey.isolation?.policy.preset.name
+    ) {
+      return acpErr.invalidState('Restore the original container preset for this conversation.');
+    }
     const acquire = await acquireResourceAsResult(
       this.connections,
       connectionKey,
@@ -102,9 +108,14 @@ export class SessionMaterializer {
     }
 
     const connection = acquired.value;
-    const mcpServers = connection.container
-      ? []
-      : await this.resolveSessionMcpServers(input, connection);
+    let mcpServers: NewSessionRequest['mcpServers'];
+    try {
+      mcpServers = await this.resolveSessionMcpServers(input, connection);
+    } catch (error) {
+      return acpErr.invalidState(
+        error instanceof Error ? error.message : 'Could not prepare the selected MCP servers.'
+      );
+    }
     const mcpServerSummary = summarizeAcpMcpServers(mcpServers);
     const processOwner = routeOwnerId(connection.key, connection.generation);
     let record: SessionRecord | null = null;
@@ -423,9 +434,19 @@ export class SessionMaterializer {
   }
 
   private async resolveSessionMcpServers(
-    { providerId, env }: AcpStartInput,
+    { providerId, env, sessionMcp }: AcpStartInput,
     connection: AcpConnectionEntry
   ) {
+    if (connection.container) {
+      if (!sessionMcp?.servers.length) return [];
+      const result = await this.deps.agentHost.readMcpServers(providerId, env).catch(() => null);
+      if (!result?.success) throw new Error('Could not read the selected MCP registrations.');
+      const selected = connection.container.selectMcp(sessionMcp, providerId, result.data);
+      const servers = registrationsToAcpMcpServers(selected, connection.mcpCapabilities);
+      if (servers.length !== selected.length)
+        throw new Error('This agent cannot use a selected MCP transport.');
+      return servers;
+    }
     try {
       const result = await this.deps.agentHost.readMcpServers(providerId, env);
       if (!result.success) {

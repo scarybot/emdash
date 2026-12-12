@@ -5,12 +5,15 @@ import { homedir } from 'node:os';
 import { basename, posix } from 'node:path';
 import { z } from 'zod';
 import { quoteArg } from '#primitives/exec/api';
+import type { McpServerRegistration } from '#primitives/mcp/api';
 import {
   containerSettingsSchema,
   emptyContainerSettings,
   type ContainerSettings,
   type SessionPolicy,
+  type SessionMcp,
 } from '#primitives/session-containers/api';
+import { selectSessionServers } from './mcp';
 import { firewall, permissions, serviceRules } from './network';
 
 export async function readContainerSettings(path: string): Promise<ContainerSettings> {
@@ -324,10 +327,10 @@ export async function startContainer(
       preset.forward.filter((key) => Object.hasOwn(agent, key)).map((key) => [key, agent[key]])
     );
     const values: Env = {
-      HOME: '/tmp/emdash-home',
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
       ...forwarded,
+      HOME: '/tmp/emdash-home',
       ...(await awsEnvironment(policy, run, name)),
     };
     const exports = Object.entries(values)
@@ -346,6 +349,9 @@ export async function startContainer(
     return {
       close,
       launch,
+      selectMcp(selection: SessionMcp, provider: string, servers: McpServerRegistration[]) {
+        return selectSessionServers(selection, preset, provider, servers, host);
+      },
       adapter(provider: string, executable: string, args: string[]) {
         const configured = preset.adapters[provider];
         if (Array.isArray(configured)) return configured;
@@ -357,7 +363,7 @@ export async function startContainer(
         readFile: (path: string) => inside(['cat', '--', path]),
         mkdir: (path: string) => inside(['mkdir', '-p', '--', path]),
         writeFile: async (path: string, content: string) => {
-          await inside(['/bin/sh', '-ec', 'cat > "$1"', 'emdash', path], content);
+          await inside(['/bin/sh', '-ec', 'umask 077; cat > "$1"', 'emdash', path], content);
         },
       },
     };

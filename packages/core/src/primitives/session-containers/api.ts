@@ -31,7 +31,52 @@ const kube = z.strictObject({
   services: z.array(z.strictObject({ namespace: dns, name: dns })),
   access: z.union([z.literal('admin'), z.array(grant)]),
 });
+const variable = z
+  .string()
+  .regex(/^[A-Za-z_]\w*$/)
+  .refine((name) => !name.startsWith('AWS_') && !name.startsWith('EMDASH_'));
+const source = z.string().regex(/^MCP_\w+$/, 'Use an MCP_ variable name');
+const serverName = z.string().min(1).max(256);
+const profileSchema = z
+  .strictObject({
+    provider: label,
+    server: serverName,
+    name: label.refine(
+      (name) => !['off', 'original'].includes(name.toLowerCase()),
+      'Choose a different profile name'
+    ),
+    environment: z.record(variable, source).optional(),
+    endpoint: source.optional(),
+    headers: z.record(z.string().regex(/^[A-Za-z0-9_-]+$/), source).optional(),
+  })
+  .refine(
+    (p) =>
+      p.endpoint
+        ? p.environment === undefined
+        : p.environment !== undefined && p.headers === undefined,
+    'Choose stdio environment bindings or an HTTP endpoint and optional headers'
+  );
+export const sessionMcpSchema = z.strictObject({
+  preset: label,
+  servers: z
+    .array(z.strictObject({ server: serverName, profile: label.optional() }))
+    .refine(
+      (items) => new Set(items.map((i) => i.server)).size === items.length,
+      'Select one profile for each MCP server'
+    ),
+});
+export type SessionMcp = z.infer<typeof sessionMcpSchema>;
+export type McpProfile = z.infer<typeof profileSchema>;
 const preset = z.strictObject({
+  mcpProfiles: z
+    .array(profileSchema)
+    .refine(
+      (profiles) =>
+        new Set(profiles.map((p) => JSON.stringify([p.provider, p.server, p.name]))).size ===
+        profiles.length,
+      'Duplicate MCP profile'
+    )
+    .optional(),
   name: label,
   image,
   firewallImage: image,
@@ -88,6 +133,15 @@ export const containerSettingsSchema = z
     if (active !== null && !presets.some((item) => item.name === active))
       error('Select an existing preset');
     for (const item of presets) {
+      for (const profile of item.mcpProfiles ?? []) {
+        const sources = [
+          profile.endpoint,
+          ...Object.values(profile.environment ?? {}),
+          ...Object.values(profile.headers ?? {}),
+        ];
+        if (sources.some((key) => key && item.forward.includes(key)))
+          error('Remove MCP profile variables from forwarded variables in ' + item.name);
+      }
       const name = item.aws?.template;
       if (name && !templates.some((entry) => entry.name === name))
         error('Missing AWS template for ' + item.name);

@@ -95,12 +95,14 @@ export async function createConversation(
       ? {
           version: '1',
           type: 'acp',
+          ...(params.sessionMcp && { sessionMcp: params.sessionMcp }),
           ...(params.options && { options: params.options }),
           ...(initialQueue?.length && { initialQueue }),
         }
       : {
           version: '1',
           type: 'pty',
+          ...(params.sessionMcp && { sessionMcp: params.sessionMcp }),
           ...(params.autoApprove !== undefined && { autoApprove: params.autoApprove }),
           ...(params.model && { model: params.model }),
           ...(params.initialPrompt && { initialPrompt: params.initialPrompt }),
