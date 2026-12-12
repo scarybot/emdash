@@ -19,6 +19,7 @@ export type TuiAgentsWorkerSpecInput = {
   logger?: Logger;
   dependencies: ProvidedWireComponentRequirements<TuiAgentsComponent['requirements']>;
   intentsFilePath: string;
+  containerSettingsPath?: string;
 };
 
 /**
@@ -42,6 +43,7 @@ export function tuiAgentsWorkerSpec(
       dependencies: input.dependencies,
       config: {
         intentsFilePath: input.intentsFilePath,
+        ...(input.containerSettingsPath && { containerSettingsPath: input.containerSettingsPath }),
         lifecycle: {
           session: { kind: 'always' },
         },

@@ -1,6 +1,7 @@
 import type { CommandSpec } from '#primitives/exec/api';
 import type { TerminalState } from '#runtimes/acp/api';
 import type { AcpProcessHost } from '#runtimes/acp/api/transport';
+import type { SessionContainer } from '#services/session-containers/node';
 import { ManagedAgentTerminal } from './managed-terminal';
 
 type TerminalHost = Pick<AcpProcessHost, 'spawnTerminal'>;
@@ -59,6 +60,7 @@ export class AgentTerminalManager {
       env: Record<string, string>;
       cwd: string;
       outputByteLimit?: number | null;
+      container?: SessionContainer;
     }
   ): Promise<string> {
     if (!this.host.spawnTerminal) {
@@ -68,7 +70,20 @@ export class AgentTerminalManager {
     }
 
     const terminalId = crypto.randomUUID();
-    const proc = await this.host.spawnTerminal(spec);
+    const argv =
+      spec.command.kind === 'argv'
+        ? [spec.command.command, ...spec.command.args]
+        : ['/bin/sh', '-c', spec.command.commandLine];
+    const launch = spec.container?.launch(argv, spec.cwd);
+    const proc = await this.host.spawnTerminal(
+      launch
+        ? {
+            command: { kind: 'argv', command: launch.command, args: launch.args },
+            cwd: launch.cwd,
+            env: launch.env,
+          }
+        : spec
+    );
 
     const command = spec.command.kind === 'argv' ? spec.command.command : spec.command.commandLine;
     const args = spec.command.kind === 'argv' ? spec.command.args : [];

@@ -1,4 +1,5 @@
 import type { AcpStartError, ConversationNotFoundError, SessionMcpServer } from '#runtimes/acp/api';
+import type { AcpConnectionKey } from '#runtimes/acp/node/connection/source';
 import type { SessionCell } from '#runtimes/acp/node/session/cell';
 import type { ConversationHandle } from './conversation-handle';
 import type { AcpStartInput } from './types';
@@ -17,6 +18,7 @@ export interface SessionRecord {
   clearedOptions?: Record<string, string | boolean>;
   processKey: string;
   processGeneration: number;
+  containerKey?: AcpConnectionKey;
   connectionLeaseState: ConnectionLeaseState;
   cell: SessionCell;
   mcpServers: SessionMcpServer[];

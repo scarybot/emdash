@@ -263,6 +263,7 @@ export async function prepareCreateTask(
         ? {
             version: '1',
             type: 'acp',
+            ...(ic.sessionMcp && { sessionMcp: ic.sessionMcp }),
             ...(ic.options && { options: ic.options }),
             ...(ic.autoApprove !== undefined && { autoApprove: ic.autoApprove }),
             ...(initialQueue?.length && { initialQueue }),
@@ -271,6 +272,7 @@ export async function prepareCreateTask(
         : {
             version: '1',
             type: 'pty',
+            ...(ic.sessionMcp && { sessionMcp: ic.sessionMcp }),
             ...(ic.autoApprove !== undefined && { autoApprove: ic.autoApprove }),
             ...(ic.initialPrompt?.trim() && { initialPrompt: ic.initialPrompt.trim() }),
             ...(ic.model && { model: ic.model }),

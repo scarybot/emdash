@@ -1,3 +1,10 @@
+import { join } from 'node:path';
+import {
+  commandRunner,
+  readContainerSettings,
+  saveContainerSettings,
+} from '@emdash/core/services/session-containers/node';
+import { app } from 'electron';
 import type { EmdashAccountService } from '@core/features/account/node/services/emdash-account-service';
 import { provisionWorkspaceErrorToWorkspaceError } from '@core/features/workspaces/node/wire-controller';
 import type { DesktopControllerContext } from '@core/manifests/node/controllers';
@@ -23,6 +30,7 @@ import { waitlistOperations } from '@main/host/waitlist/controller-operations';
 import { applyNativeTheme } from '@main/host/window';
 import { log } from '@main/lib/logger';
 import { telemetryService } from '@main/lib/telemetry';
+import { userShellEnvManager } from '@main/lib/userEnv';
 import type { DatabaseBundle } from './phases/database';
 import type { ServicesBundle } from './phases/services';
 
@@ -124,6 +132,20 @@ export function createDesktopWireOptions(
       getPullRequestsRuntimeClient: async () => runtimes.clients.pullRequests,
     },
     settingsRuntime: {
+      containers: {
+        load: () => readContainerSettings(join(app.getPath('userData'), 'session-containers.json')),
+        save: (value) =>
+          saveContainerSettings(join(app.getPath('userData'), 'session-containers.json'), value),
+        contexts: async () => {
+          const names = await commandRunner(await userShellEnvManager.current())('kubectl', [
+            'config',
+            'get-contexts',
+            '-o',
+            'name',
+          ]);
+          return names.split(/\r?\n/).filter(Boolean);
+        },
+      },
       setKeyboardSettings: (settings) => browserWebContentsRegistry.setKeyboardSettings(settings),
       setBrowserSettings: setBrowserCorsRelaxationSettings,
       setTheme: applyNativeTheme,

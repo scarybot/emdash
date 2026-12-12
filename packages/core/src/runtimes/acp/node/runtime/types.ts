@@ -30,6 +30,8 @@ export type AcpRuntimeProcessHost = Omit<AcpProcessHost, 'resolveSpawnContext'>;
 
 export interface AcpRuntimeDeps {
   agentHost: AgentPluginHost;
+  containerSettingsPath?: string;
+  containerEnv?: () => Promise<Record<string, string>>;
   host: AcpRuntimeProcessHost;
   resolveAttachment: ResolvePromptAttachment;
   intents: SessionIntentStore;

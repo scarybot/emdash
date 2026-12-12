@@ -50,6 +50,7 @@ export function buildInitialConversation(
       : state.initialPromptSupported
         ? { initialPrompt: buildFinalPrompt(state.issueContext, state.prompt) }
         : {}),
+    ...(!state.connectionId && state.sessionMcp && { sessionMcp: state.sessionMcp }),
     autoApprove: state.autoApprove,
     ...(type === 'acp' ? { options: state.options } : { model: state.model ?? undefined }),
     type,

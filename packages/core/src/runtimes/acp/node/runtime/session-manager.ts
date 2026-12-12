@@ -770,7 +770,8 @@ export class SessionManager {
       connection.cwd,
       connection.env,
       params,
-      connection.terminalCommand?.(params)
+      connection.terminalCommand?.(params),
+      connection.container
     );
   }
 
@@ -891,7 +892,7 @@ export class SessionManager {
   ): ConversationHandle {
     const projection = this.sessionHost.models(input.conversationId);
     const releaseProjection = this.sessionHost.models.retain(input.conversationId);
-    const entry = new ConversationHandle(
+    const entry: ConversationHandle = new ConversationHandle(
       {
         projection,
         releaseProjection,
@@ -931,11 +932,13 @@ export class SessionManager {
         now: () => this.clock.now(),
         clock: this.clock,
         isConnectionCurrent: (record) => {
-          const connection = this.connections.peek({
-            providerId: record.input.providerId,
-            cwd: record.input.cwd,
-            env: record.input.env,
-          });
+          const connection = this.connections.peek(
+            record.containerKey ?? {
+              providerId: record.input.providerId,
+              cwd: record.input.cwd,
+              env: record.input.env,
+            }
+          );
           return connection?.generation === record.processGeneration;
         },
       },
@@ -961,6 +964,7 @@ export class SessionManager {
       cwd,
       sessionId: intent.sessionId ?? sessionId,
       options: configured.options,
+      ...(parsed.data.sessionMcp && { sessionMcp: parsed.data.sessionMcp }),
     };
     return {
       // Older intents provide no evidence that the initial queue is safe to retry.
@@ -1207,6 +1211,7 @@ function persistedIntentPayload(
     providerId: descriptor.providerId,
     cwd: descriptor.cwd,
     sessionId: descriptor.sessionId,
+    ...(descriptor.sessionMcp && { sessionMcp: descriptor.sessionMcp }),
     unstarted,
     initialQueueConsumed,
     configured: retained.configured,

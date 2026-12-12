@@ -1,8 +1,14 @@
+import type { ContainerSettings } from '@emdash/core/primitives/session-containers/api';
 import { createController, type Controller } from '@emdash/wire/rpc';
 import { appSettingsContract, type AppSettings, type AppSettingsKey } from '../api';
 import type { AppSettingsService } from './app-settings-service';
 
 export type SettingsRuntimePort = {
+  containers?: {
+    load: () => Promise<ContainerSettings>;
+    save: (value: ContainerSettings) => Promise<void>;
+    contexts: () => Promise<string[]>;
+  };
   setKeyboardSettings(settings: AppSettings['keyboard']): void;
   setBrowserSettings(settings: AppSettings['browser']): void;
   setTheme(theme: AppSettings['theme']): void;
@@ -48,7 +54,14 @@ export function createAppSettingsWireController(
   service: AppSettingsService,
   runtime: SettingsRuntimePort
 ): Controller {
+  function containers() {
+    if (!runtime.containers) throw new Error('Container settings unavailable');
+    return runtime.containers;
+  }
   return createController(appSettingsContract, {
+    getContainers: () => containers().load(),
+    saveContainers: (value) => containers().save(value),
+    kubeContexts: () => containers().contexts(),
     get: ({ key }) => service.get(key),
     getAll: () => service.getAll(),
     getWithMeta: ({ key }) => service.getWithMeta(key),

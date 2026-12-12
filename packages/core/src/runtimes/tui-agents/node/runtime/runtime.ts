@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { basename } from 'node:path';
 import { err, ok, type Result, type Serializable } from '@emdash/shared';
 import { KeyedMutex } from '@emdash/shared/concurrency';
 import { systemClock, type Clock } from '@emdash/shared/scheduling';
@@ -42,6 +44,7 @@ import {
 } from '#services/conversation-reports/node';
 import { SessionGitCredentialChannels } from '#services/git-credential-channels/node';
 import {
+  buildTerminalEnv,
   decodeLegacyTmuxSessionName,
   killTmuxSession,
   TmuxCommandTimeoutError,
@@ -59,6 +62,12 @@ import {
   XTERM_PTY_DEFAULT_ENV,
 } from '#services/pty/api';
 import { resolveTerminalShell } from '#services/pty/node';
+import { installSessionServers } from '#services/session-containers/mcp';
+import {
+  activePolicy,
+  startContainer,
+  type SessionContainer,
+} from '#services/session-containers/node';
 import {
   SESSION_IDLE_MS,
   type ActivityFields,
@@ -70,6 +79,8 @@ import { createSessionLifecycle } from '#services/session-lifecycle/node';
 import { TuiAgentStates } from './agent-state';
 import {
   fitsCmdLine,
+  MAX_INLINE_PROMPT_CHARS,
+  buildPromptPointerMessage,
   spillLargePrompt,
   spillPromptForCmd,
   type PromptSpillResult,
@@ -142,6 +153,7 @@ export class TuiAgentsRuntime {
   private readonly workspaceTrust: TuiWorkspaceTrust;
   private readonly clock: Clock;
   private readonly lifecycle: ConversationSessionLifecycle;
+  private readonly containers = new Set<SessionContainer>();
   private tmuxActivity = new Map<string, number>();
   private readonly unexpectedRespawns = new Map<string, number>();
   /** Each start's prompt file, with the prompt and line kind it was written for. */
@@ -581,6 +593,7 @@ export class TuiAgentsRuntime {
     }
     this.lifecycle.dispose();
     this.registry.killAll();
+    await Promise.all([...this.containers].map((container) => container.close()));
     this.hookServer.stop();
     await Promise.all([...this.promptSpills.keys()].map((key) => this.cleanupPromptSpill(key)));
     this.sessions.clear();
@@ -679,8 +692,20 @@ export class TuiAgentsRuntime {
     const prompt = isResuming ? undefined : config.input.initialPrompt;
     // Off Windows only its length decides the prompt's form, so a long prompt goes to a file before
     // the launch is planned: planned with it inline, the launch may exceed the argument limit.
-    let delivered = prompt;
-    if (prompt && !onWindows) {
+    const policy = this.deps.containerSettingsPath
+      ? await activePolicy(this.deps.containerSettingsPath)
+      : undefined;
+    const { sessionMcp } = config.input;
+    if (sessionMcp && policy?.preset.name !== sessionMcp.preset)
+      return fail('Restore the original container preset for this conversation.');
+    if (policy && (onWindows || config.input.tmux))
+      return fail('Container sessions require macOS or Linux with tmux disabled.');
+    const spill =
+      policy && prompt && (prompt.length > MAX_INLINE_PROMPT_CHARS || prompt.includes('\0'))
+        ? prompt
+        : undefined;
+    let delivered = spill ? buildPromptPointerMessage('/tmp/emdash-prompt.md') : prompt;
+    if (prompt && !onWindows && !policy) {
       const early = await this.promptForLine(
         config.input.conversationId,
         generation,
@@ -702,13 +727,15 @@ export class TuiAgentsRuntime {
     }
     if (!commandResult.success) return fail(JSON.stringify(commandResult.error));
     let command = commandResult.data;
-    if (config.input.trustWorkspace === true) {
+    if (!policy && config.input.trustWorkspace === true) {
       await this.workspaceTrust.ensureTrusted({
         providerId: config.input.providerId,
         workspacePath: config.input.cwd,
       });
     }
-    const { env: hookEnv, startHooksActive } = await this.prepareHookEnv(config.input, provider);
+    const { env: hookEnv, startHooksActive } = policy
+      ? { env: {}, startHooksActive: false }
+      : await this.prepareHookEnv(config.input, provider);
     session.startHooksActive = startHooksActive;
     if (!this.isCurrentGeneration(config.input.conversationId, generation)) {
       return this.cancelledSpawn(config.input.conversationId);
@@ -734,7 +761,48 @@ export class TuiAgentsRuntime {
         config.input.gitCredentials,
         platform
       );
-    let spawnSpec = await this.spawnSpec(command, config.input, envFor(command));
+    let container: SessionContainer | undefined;
+    let spawnSpec: Pick<PtySpawnSpec, 'invocation' | 'env'>;
+    if (policy) {
+      const host = buildTerminalEnv({ baseEnv: await this.deps.env() });
+      container = await startContainer(policy, config.input.cwd, host, envFor(command));
+      try {
+        if (sessionMcp?.servers.length) {
+          const { providerId, providerVars } = config.input;
+          const behavior = this.deps.agentHost.get(providerId)?.behavior.mcp;
+          const result = await this.deps.agentHost
+            .readMcpServers(providerId, providerVars)
+            .catch(() => null);
+          if (!behavior || !result?.success)
+            throw new Error('Could not read the selected MCP registrations.');
+          const selected = container.selectMcp(sessionMcp, providerId, result.data);
+          try {
+            await installSessionServers(
+              container,
+              (fs, servers) => behavior.writeServers(fs, servers),
+              selected
+            );
+          } catch {
+            throw new Error('Could not install the selected MCP registrations in the container.');
+          }
+        }
+        if (spill) await container.fs.writeFile('/tmp/emdash-prompt.md', spill);
+        const launch = container.launch(
+          [basename(command.command), ...command.args],
+          config.input.cwd,
+          true
+        );
+        spawnSpec = {
+          invocation: { kind: 'argv', executable: launch.command, argv: launch.args },
+          env: launch.env,
+        };
+      } catch (error) {
+        await container.close();
+        throw error;
+      }
+    } else {
+      spawnSpec = await this.spawnSpec(command, config.input, envFor(command));
+    }
     // cmd.exe reads the agent's arguments when the line runs in cmd.exe, and also when the agent
     // is a batch file, whichever shell starts it.
     const throughCmd = () =>
@@ -779,6 +847,7 @@ export class TuiAgentsRuntime {
     // The plan that is spawned never puts a prompt that is not plain on a line cmd.exe reads.
     if (delivered !== undefined && throughCmd() && !fitsCmdLine(delivered)) return refuse();
     if (!this.isCurrentGeneration(config.input.conversationId, generation)) {
+      await container?.close();
       return this.cancelledSpawn(config.input.conversationId);
     }
     const spawnSize = this.viewSizes.get(config.input.conversationId) ?? config.input;
@@ -788,7 +857,7 @@ export class TuiAgentsRuntime {
         config.input.conversationId,
         {
           invocation: spawnSpec.invocation,
-          cwd: config.input.cwd,
+          cwd: container ? homedir() : config.input.cwd,
           env: spawnSpec.env,
           cols: spawnSize.cols,
           rows: spawnSize.rows,
@@ -796,7 +865,14 @@ export class TuiAgentsRuntime {
         {
           output: session.output,
           tmux: Boolean(config.input.tmux),
-          onProcess: () => {
+          onProcess: (proc) => {
+            const owner = container;
+            if (owner) {
+              this.containers.add(owner);
+              proc.onExit(() => {
+                void owner.close().finally(() => this.containers.delete(owner));
+              });
+            }
             // Reset only after spawn succeeds, before new output is observed.
             // Reattaching a surviving process never enters spawnInto.
             // An untouched log holds nothing a client must drop (#3498).
@@ -869,6 +945,7 @@ export class TuiAgentsRuntime {
         }
       );
     } catch (error) {
+      await container?.close();
       // Cancelled while spawning (the registry also refuses a create disposed meanwhile):
       // the session was evicted or replaced, so leave no failed record behind.
       if (!this.isCurrentGeneration(config.input.conversationId, generation)) {

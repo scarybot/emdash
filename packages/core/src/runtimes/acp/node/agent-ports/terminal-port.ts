@@ -13,6 +13,7 @@ import type {
 import { currentAgentEnvPlatform, mergeAgentEnvLayers } from '#primitives/agent-env/api';
 import type { CommandSpec } from '#primitives/exec/api';
 import { buildTerminalEnv } from '#services/pty/api';
+import type { SessionContainer } from '#services/session-containers/node';
 import type { AgentTerminalManager } from './terminal-manager';
 
 export class TerminalPort {
@@ -26,7 +27,8 @@ export class TerminalPort {
     defaultCwd: string,
     agentEnv: Readonly<Record<string, string>>,
     params: CreateTerminalRequest,
-    command: CommandSpec = { kind: 'argv', command: params.command, args: params.args ?? [] }
+    command: CommandSpec = { kind: 'argv', command: params.command, args: params.args ?? [] },
+    container?: SessionContainer
   ): Promise<CreateTerminalResponse> {
     const envRecord = mergeAgentEnvLayers(
       currentAgentEnvPlatform(this.platform),
@@ -42,6 +44,7 @@ export class TerminalPort {
       env: envRecord,
       cwd: params.cwd ?? defaultCwd,
       outputByteLimit: params.outputByteLimit,
+      container,
     });
     return { terminalId };
   }

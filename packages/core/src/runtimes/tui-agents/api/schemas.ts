@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { gitCredentialsSessionSpecSchema } from '#primitives/git-credentials/api';
+import { sessionMcpSchema } from '#primitives/session-containers/api';
 import { runtimeUnavailableErrorSchema } from '#workspace-server/shared/schemas';
 
 export const tuiAgentStartInputSchema = z.object({
   /** Logical session key — used as the PTY registry key and emitted on events. */
   conversationId: z.string(),
+  sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),
   /** Provider-native session id; drives resume routing per provider. */

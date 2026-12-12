@@ -26,6 +26,7 @@ import { idlePolicyConfigSchema } from '#services/session-lifecycle/api';
 import { userShellEnvContract } from '#services/shell-env/api';
 
 export const acpComponentConfigSchema = z.object({
+  containerSettingsPath: z.string().min(1).optional(),
   intentsFilePath: z.string().min(1).optional(),
   lifecycle: z
     .object({
@@ -75,6 +76,8 @@ export function createAcpComponent(options: CreateAcpComponentOptions) {
       });
       const acp = new AcpRuntime({
         agentHost,
+        containerSettingsPath: config.containerSettingsPath,
+        containerEnv: env,
         host: childHost,
         resolveAttachment: async (conversationId, attachment) => {
           const stored = await dependencies.attachments.attachments.download({
