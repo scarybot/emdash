@@ -26,6 +26,7 @@ import { idlePolicyConfigSchema } from '#services/session-lifecycle/api';
 import { userShellEnvContract } from '#services/shell-env/api';
 
 export const tuiAgentsComponentConfigSchema = z.object({
+  containerSettingsPath: z.string().min(1).optional(),
   intentsFilePath: z.string().min(1).optional(),
   lifecycle: z
     .object({
@@ -73,6 +74,7 @@ export function createTuiAgentsComponent(options: CreateTuiAgentsComponentOption
       });
       const runtime = new TuiAgentsRuntime({
         agentHost,
+        containerSettingsPath: config.containerSettingsPath,
         env,
         exec,
         intents,

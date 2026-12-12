@@ -17,6 +17,7 @@ import { SessionCell } from '#runtimes/acp/node/session/cell';
 import type { SessionCellCallbacks } from '#runtimes/acp/node/session/cell-deps';
 import { isSessionNotFound } from '#runtimes/acp/node/session/session-not-found';
 import type { IAcpBehavior } from '#services/agent-plugins/api/plugins';
+import { activePolicy } from '#services/session-containers/node';
 import type { ConversationHandle } from './conversation-handle';
 import type { ConnectionLeaseState, SessionRecord } from './conversation-types';
 import { registrationsToAcpMcpServers, summarizeAcpMcpServers } from './mcp-servers';
@@ -49,7 +50,10 @@ export class SessionMaterializer {
   private readonly handshakeTails = new Map<string, Promise<void>>();
 
   constructor(
-    private readonly deps: Pick<AcpRuntimeDeps, 'agentHost' | 'resolveAttachment'> & {
+    private readonly deps: Pick<
+      AcpRuntimeDeps,
+      'agentHost' | 'resolveAttachment' | 'containerSettingsPath'
+    > & {
       logger: Logger;
     },
     private readonly connections: AcpConnectionSource,
@@ -71,6 +75,14 @@ export class SessionMaterializer {
       cwd: input.cwd,
       env: input.env,
     };
+    if (this.deps.containerSettingsPath) {
+      try {
+        const policy = await activePolicy(this.deps.containerSettingsPath);
+        if (policy) connectionKey.isolation = { conversationId: input.conversationId, policy };
+      } catch (error) {
+        return acpErr.spawnFailed(toSerializedError(error));
+      }
+    }
     const acquire = await acquireResourceAsResult(
       this.connections,
       connectionKey,
@@ -82,13 +94,17 @@ export class SessionMaterializer {
     const connectionLeaseState: ConnectionLeaseState = { release: true };
     scope.add(async () => {
       if (connectionLeaseState.release) await acquired.release();
+      if (connectionKey.isolation && this.connections.peek(connectionKey) === acquired.value)
+        await this.connections.invalidate(connectionKey);
     });
     if (!this.callbacks.isCurrent(entry, epoch)) {
       return acpErr.conversationNotFound(entry.conversationId);
     }
 
     const connection = acquired.value;
-    const mcpServers = await this.resolveSessionMcpServers(input, connection);
+    const mcpServers = connection.container
+      ? []
+      : await this.resolveSessionMcpServers(input, connection);
     const mcpServerSummary = summarizeAcpMcpServers(mcpServers);
     const processOwner = routeOwnerId(connection.key, connection.generation);
     let record: SessionRecord | null = null;
@@ -336,6 +352,7 @@ export class SessionMaterializer {
       resumeOutcome: null,
       processKey: connection.key,
       processGeneration: connection.generation,
+      containerKey: connection.containerKey,
       connectionLeaseState,
       cell,
       mcpServers: [],

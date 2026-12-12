@@ -278,6 +278,7 @@ function startDesktopWorkersWithHost(
           attachments: conversations,
           userEnv: userShellEnv,
         },
+        containerSettingsPath: join(app.getPath('userData'), 'session-containers.json'),
         intentsFilePath: sessionIntentFilePaths().acp,
       })
     );
@@ -458,6 +459,7 @@ function startDesktopWorkersWithHost(
             userEnv: userShellEnv,
             gitCredentialChannels,
           },
+          containerSettingsPath: join(app.getPath('userData'), 'session-containers.json'),
           intentsFilePath: sessionIntentFilePaths().tuiAgents,
         })
       );

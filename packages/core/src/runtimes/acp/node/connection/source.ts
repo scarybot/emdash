@@ -5,6 +5,7 @@ import { createResourceCache, type ResourceCache, type Scope } from '@emdash/sha
 import type { Logger } from '@emdash/shared/logger';
 import type { Clock } from '@emdash/shared/scheduling';
 import { nativePathIdentityKey } from '#primitives/path/api';
+import type { SessionPolicy } from '#primitives/session-containers/api';
 import { acpErr } from '#runtimes/acp/api';
 import type { AcpProcessHost } from '#runtimes/acp/api/transport';
 import type {
@@ -13,6 +14,7 @@ import type {
   AgentPluginHost,
   IAcpBehavior,
 } from '#services/agent-plugins/api/plugins';
+import { startContainer, type SessionContainer } from '#services/session-containers/node';
 import {
   createAcpAgentConnection,
   type AcpConnectionError,
@@ -28,6 +30,8 @@ export interface AcpConnectionContext {
   cwd: string;
   env: Readonly<Record<string, string>>;
   normalize: AcpSessionUpdateNormalizer;
+  container?: SessionContainer;
+  containerKey?: AcpConnectionKey;
   terminalCommand?: IAcpBehavior['terminalCommand'];
 }
 
@@ -41,6 +45,7 @@ export type PooledAcpProcess = AcpConnectionEntry;
 
 export interface CreateAcpConnectionSourceDeps {
   host: AcpConnectionProcessHost;
+  containerEnv?: () => Promise<Record<string, string>>;
   agentHost: AgentPluginHost;
   logger: Logger;
   clock?: Clock;
@@ -53,6 +58,7 @@ export interface AcpConnectionKey {
   providerId: string;
   cwd: string;
   env?: Record<string, string>;
+  isolation?: { conversationId: string; policy: SessionPolicy };
 }
 
 export type AcpConnectionSource = ResourceCache<AcpConnectionKey, PooledAcpProcess>;
@@ -102,7 +108,10 @@ export function acpConnectionCacheKey(key: AcpConnectionKey): string {
       )
     )
     .digest('hex');
-  return `${makeAcpConnectionKey(key.providerId, key.cwd)}:env:${envFingerprint}`;
+  const suffix = key.isolation
+    ? ':container:' + createHash('sha256').update(JSON.stringify(key.isolation)).digest('hex')
+    : '';
+  return `${makeAcpConnectionKey(key.providerId, key.cwd)}:env:${envFingerprint}${suffix}`;
 }
 
 export function isAcpConnectionError(error: unknown): error is AcpConnectionError {
@@ -135,6 +144,27 @@ async function provisionAcpConnection(
       .error;
   }
 
+  let container: SessionContainer | undefined;
+  let launch = spawn.data;
+  if (key.isolation) {
+    try {
+      if (!deps.containerEnv) throw new Error('Missing container host environment');
+      container = await startContainer(
+        key.isolation.policy,
+        key.cwd,
+        await deps.containerEnv(),
+        spawn.data.env
+      );
+      scope.add(container.close);
+      if (scope.disposed) throw new Error('Container launch cancelled');
+      launch = container.launch(
+        container.adapter(key.providerId, spawn.data.command, spawn.data.args)
+      );
+    } catch (error) {
+      throw acpErr.spawnFailed(toSerializedError(error)).error;
+    }
+  }
+  const isolated = container ? { container, containerKey: key } : {};
   const connection = await createAcpAgentConnection(
     {
       host: deps.host,
@@ -143,10 +173,11 @@ async function provisionAcpConnection(
     },
     {
       providerId: key.providerId,
-      spawn: spawn.data,
+      spawn: launch,
       scope,
       buildClient: (agent, normalize) =>
         deps.buildClient(agent, {
+          ...isolated,
           key: routeKey,
           generation,
           providerId: key.providerId,
@@ -166,6 +197,7 @@ async function provisionAcpConnection(
     providerId: key.providerId,
     cwd: key.cwd,
     env: spawn.data.env,
+    ...isolated,
     agent: connection.data.agent,
     normalize: connection.data.normalize,
     terminalCommand: binding.behavior.terminalCommand,

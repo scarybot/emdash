@@ -49,13 +49,17 @@ export class AcpRuntime {
     const terminalPort = new TerminalPort(this.terminals);
     this.connections = createAcpConnectionSource({
       host: deps.host,
+      containerEnv: deps.containerEnv,
       agentHost: deps.agentHost,
       logger: deps.logger,
       clock: deps.clock,
       idleTtlMs: deps.lifecycle?.connectionIdleTtlMs ?? 120_000,
       buildClient: (_agent, context) => {
         if (!manager) throw new Error('AcpRuntime session manager not initialized');
-        return buildAgentClient(context, manager.router, { fs, terminals: terminalPort });
+        return buildAgentClient(context, manager.router, {
+          fs: context.container ? new FsPort(context.container) : fs,
+          terminals: terminalPort,
+        });
       },
       onClosed: (key, generation, exitCode) => manager?.onProcessClosed(key, generation, exitCode),
     });

@@ -14,6 +14,7 @@ import type { PromptSpillResult } from './prompt-spill';
 
 export interface TuiAgentsRuntimeDeps {
   agentHost: AgentPluginHost;
+  containerSettingsPath?: string;
   env: EnvSource;
   exec: IExecutionContext;
   spawner: PtySpawner;

@@ -5,6 +5,7 @@ import { peek } from '@emdash/wire/state';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentPluginHost } from '#services/agent-plugins/api/plugins';
 import { FakePtySpawner } from '#services/pty/testing';
+import * as containers from '#services/session-containers/node';
 import { createMemorySessionIntentStore } from '#services/session-intents/node';
 import type { TuiAgentStartInput } from '../../api';
 import type { PromptSpillResult } from './prompt-spill';
@@ -22,7 +23,11 @@ type Build = (context: { initialPrompt?: string }) => Promise<unknown>;
 function createRuntime(
   platform: NodeJS.Platform,
   command: string,
-  options: { build?: Build; spillPrompt?: (prompt: string) => Promise<PromptSpillResult> } = {}
+  options: {
+    containerSettingsPath?: string;
+    build?: Build;
+    spillPrompt?: (prompt: string) => Promise<PromptSpillResult>;
+  } = {}
 ) {
   const spawner = new FakePtySpawner();
   const defaultBuild: Build = (context) =>
@@ -58,6 +63,7 @@ function createRuntime(
     },
     intents: createMemorySessionIntentStore(),
     spawner,
+    containerSettingsPath: options.containerSettingsPath,
     platform,
     fileExists: () => false,
     ...(options.spillPrompt ? { spillPrompt: options.spillPrompt } : {}),
@@ -91,6 +97,43 @@ async function pointedContents(buildPromptCommand: ReturnType<typeof vi.fn>) {
   expect(file).toBeDefined();
   return readFile(file!, 'utf8');
 }
+
+describe('container TUI launch', () => {
+  it('uses an interactive exec and closes the container with the PTY', async () => {
+    const preset = {
+      name: 'test',
+      image: 'agent',
+      firewallImage: 'firewall',
+      internet: false,
+      cidrs: [],
+      forward: [],
+      adapters: {},
+    };
+    const policy = vi.spyOn(containers, 'activePolicy').mockResolvedValue({ preset });
+    const run = vi.fn(async (_command: string, _args: string[], _input?: string) => '');
+    const session = await containers.startContainer({ preset }, '/work', { PATH: '/bin' }, {}, run);
+    const start = vi.spyOn(containers, 'startContainer').mockResolvedValue(session);
+    const { runtime, spawner } = createRuntime('linux', '/usr/bin/agent', {
+      containerSettingsPath: '/settings',
+    });
+    try {
+      const result = await runtime.startSession(input('linux', 'hello world', 'echo setup'));
+      expect(result.success).toBe(true);
+      expect(spawner.specs[0].invocation).toMatchObject({
+        kind: 'argv',
+        executable: 'docker',
+        argv: expect.arrayContaining(['exec', '-t', 'agent', 'hello world']),
+      });
+      spawner.processes[0].emitExit({ exitCode: 0, signal: null });
+      expect(run.mock.calls.filter(([, args]) => args[0] === 'rm')).toHaveLength(1);
+      expect(run.mock.calls.at(-1)?.[1][0]).toBe('rm');
+    } finally {
+      await runtime.dispose();
+      policy.mockRestore();
+      start.mockRestore();
+    }
+  });
+});
 
 describe('TuiAgentsRuntime with a first prompt containing a NUL character', () => {
   const short = 'a\0b';

@@ -1,6 +1,7 @@
 import { PageLayout, SettingsSection } from '@emdash/ui/react/patterns';
 import { AccountTab } from '../components/AccountTab';
 import NotificationSettingsCard from '../components/NotificationSettingsCard';
+import { SessionContainers } from '../components/SessionContainers';
 import {
   AutoGenerateTaskNamesRow,
   AutoTrustWorktreesRow,
@@ -31,6 +32,9 @@ export function GeneralSettingsPage() {
       </SettingsSection>
       <SettingsSection title="Notifications" bare>
         <NotificationSettingsCard />
+      </SettingsSection>
+      <SettingsSection title="Session containers">
+        <SessionContainers />
       </SettingsSection>
       <SettingsSection title="Preferences">
         <AutoGenerateTaskNamesRow />
