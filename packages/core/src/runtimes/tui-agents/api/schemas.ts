@@ -6,6 +6,7 @@ import { runtimeUnavailableErrorSchema } from '#workspace-server/shared/schemas'
 export const tuiAgentStartInputSchema = z.object({
   /** Logical session key — used as the PTY registry key and emitted on events. */
   conversationId: z.string(),
+  containerPreset: z.string().trim().min(1).max(80).nullable().optional(),
   sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),

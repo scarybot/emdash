@@ -5,7 +5,7 @@ import type { AutomationRunStatus } from '@core/primitives/automations/api/autom
 import type { Conversation } from '@core/primitives/conversations/api';
 import type { CreateBranchError, GitBranchRef, PushError } from '@core/primitives/git/api';
 import type { LinkedIssue } from '@core/primitives/linked-issues/api';
-import type { TaskConfig } from '@core/primitives/tasks/api';
+import type { TaskAccess, TaskConfig } from '@core/primitives/tasks/api';
 import type { WorkspaceConfig } from '@core/primitives/workspaces/api';
 
 // ---------------------------------------------------------------------------
@@ -54,6 +54,7 @@ export type AutomationRunMeta = {
 };
 
 export type Task = {
+  access?: TaskAccess;
   id: string;
   projectId: string;
   name: string;

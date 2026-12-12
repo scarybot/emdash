@@ -1,10 +1,25 @@
 # Agent session containers
 
-In **Settings → General → Session containers**, expand **Manage presets**. Configure the
-images, choose a preset under **Run new agents in**, then save. Select **Host** to turn
-containers off. The active preset is global and applies to new local ACP and TUI agent
-processes, including automated launches. Stop old conversations before changing trust
-levels. Running agents retain their original access.
+## Set access for one task
+
+Open **Create Task** and find **Task access** under the task name. Choose **Host**
+or a saved Docker or Kubernetes preset. Select **New preset** on Host, or choose
+**Duplicate preset** to use an existing preset as a starting point. Change the image,
+cluster context, network rules, Kubernetes permissions, AWS role or MCP profiles and
+select **Save and use for task**. This adds a reusable preset and leaves the default
+and original preset unchanged. Create the task to record the choice.
+
+The first and subsequent local chat and terminal agent conversations in that task
+use the selected preset, even if you change the default or another task shares the
+same workspace. Choose MCP registrations separately in each conversation.
+
+In **Settings → General → Session containers**, expand **Manage presets** to edit
+saved presets and configure AWS session templates. Use **Default for new tasks** to
+preselect the next task's access. Tasks store the preset name. Editing a saved preset
+changes future launches for all tasks that use it. Renaming or deleting it blocks
+those launches until the original name is restored. Existing processes keep their
+current permissions. Older tasks and automations without a saved selection continue
+using the default at launch.
 
 Use a trusted macOS or Linux desktop. Disable tmux. SSH hosts, ordinary terminals,
 lifecycle scripts, the editor, Git operations and host-side provider discovery still run
@@ -41,7 +56,7 @@ container.
 
 ## Choose MCP servers for a conversation
 
-With a container preset active, open **Create Task** or **Create Conversation** and
+After selecting a container preset in **Create Task**, or when adding a conversation,
 choose the agent. Expand **MCP servers** to see that agent's enabled registrations.
 Each starts **Off**. Choose **Original** to share a registration including its configured
 credentials, or choose one named profile per registration. This choice applies only
@@ -52,7 +67,7 @@ For example, to use a single Grafana stdio registration across two clusters:
 
 1. Register the `grafana` server for Codex. Install its command in the agent image.
    Keep cluster URLs and secrets out of command arguments, which all profiles reuse.
-2. In **Settings → General → Session containers → Manage presets**, edit the active
+2. In **Settings → General → Session containers → Manage presets**, edit the selected
    preset. Under **MCP profiles**, select **Add two Grafana examples**. Adjust the
    agent ID, registration name and environment keys for your server. Save.
 3. Make `MCP_STAGING_URL`, `MCP_STAGING_TOKEN`, `MCP_PRODUCTION_URL` and `MCP_PRODUCTION_TOKEN`
@@ -67,7 +82,7 @@ The source variable contains the complete header value, including any Bearer pre
 
 Emdash saves the preset, registration and profile names with the conversation and resolves
 their current values on launch. Keep their meanings stable across edits. A missing profile,
-disabled registration, missing variable or different active preset blocks the selected launch.
+disabled registration, missing variable or missing task preset blocks the selected launch.
 Chat requires adapter support for the selected transports. Terminal agents receive native
 configuration files under their temporary home. Configured tools and agents can read the
 credentials they receive. Provider-specific files in an image or workspace may independently

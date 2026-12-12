@@ -14,6 +14,7 @@ import { useEffectiveProvider } from '@core/features/conversations/api/browser/u
 import { ConversationTransportToggle } from '@core/features/conversations/contributions/browser/conversation-transport-toggle';
 import { SessionMcpPicker } from '@core/features/mcp/contributions/browser/session-mcp-picker';
 import { getProjectSshConnectionId } from '@core/features/projects/api/browser/stores/project-selectors';
+import { getRegisteredTaskData } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import { useModalController } from '@core/manifests/browser/modal-api';
 import { projectAvailabilityUi } from '@core/manifests/browser/project-availability-ui';
 import { agentSupportsAcp, agentSupportsAutoApprove } from '@core/primitives/agents/api';
@@ -31,6 +32,7 @@ export const CreateConversationModal = observer(function CreateConversationModal
 }) {
   const { complete } = useModalController('createConversationModal');
   const connectionId = getProjectSshConnectionId(projectId);
+  const access = getRegisteredTaskData(projectId, taskId)?.access;
   const { providerId, setProviderOverride, createDisabled } = useEffectiveProvider(connectionId);
   const conversationMgr = conversationRegistry.get(taskId);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -151,9 +153,13 @@ export const CreateConversationModal = observer(function CreateConversationModal
               }
             />
           </Field.Root>
-          {!connectionId && providerId && (
+          {!connectionId && access && (
+            <p className="text-muted-foreground text-sm">Task access · {access.preset ?? 'Host'}</p>
+          )}
+          {!connectionId && access?.preset !== null && providerId && (
             <SessionMcpPicker
-              key={providerId}
+              key={JSON.stringify([providerId, access?.preset])}
+              taskPreset={access?.preset}
               providerId={providerId}
               value={sessionMcp}
               onChange={setSessionMcp}

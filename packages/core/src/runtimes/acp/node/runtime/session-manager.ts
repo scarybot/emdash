@@ -964,6 +964,9 @@ export class SessionManager {
       cwd,
       sessionId: intent.sessionId ?? sessionId,
       options: configured.options,
+      ...(parsed.data.containerPreset !== undefined && {
+        containerPreset: parsed.data.containerPreset,
+      }),
       ...(parsed.data.sessionMcp && { sessionMcp: parsed.data.sessionMcp }),
     };
     return {
@@ -1211,6 +1214,9 @@ function persistedIntentPayload(
     providerId: descriptor.providerId,
     cwd: descriptor.cwd,
     sessionId: descriptor.sessionId,
+    ...(descriptor.containerPreset !== undefined && {
+      containerPreset: descriptor.containerPreset,
+    }),
     ...(descriptor.sessionMcp && { sessionMcp: descriptor.sessionMcp }),
     unstarted,
     initialQueueConsumed,

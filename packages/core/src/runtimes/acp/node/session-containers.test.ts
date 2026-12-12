@@ -57,6 +57,32 @@ function recorder() {
 }
 
 describe('container session policies', () => {
+  it('keeps task access separate from the current global default', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'emdash-access-'));
+    try {
+      const path = join(dir, 'settings.json');
+      const second = {
+        ...preset,
+        name: 'pod',
+        kubernetes: kube,
+        aws: { profile: 'test', template: template.name },
+      };
+      await saveContainerSettings(path, {
+        active: preset.name,
+        presets: [preset, second],
+        templates: [template],
+      });
+      expect(await activePolicy(path, second.name)).toEqual({ preset: second, template });
+      expect(await activePolicy(path, null)).toBeUndefined();
+      expect((await activePolicy(path))?.preset).toEqual(preset);
+      await saveContainerSettings(path, { active: null, presets: [preset], templates: [] });
+      expect((await activePolicy(path, preset.name))?.preset).toEqual(preset);
+      await expect(activePolicy(path, second.name)).rejects.toThrow('missing task access preset');
+      await expect(activePolicy(undefined, second.name)).rejects.toThrow('local project');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   it('stores the selected preset and refuses corrupted settings', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'emdash-container-'));
     try {

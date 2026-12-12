@@ -44,14 +44,18 @@ const conversationRow = {
   untrackedAt: null,
 };
 
-function fakeDatabase(options: { failInsert?: boolean } = {}) {
+function fakeDatabase(
+  options: { failInsert?: boolean; access?: { version: '1'; preset: string | null } } = {}
+) {
   const inserted: unknown[] = [];
   return {
     inserted,
     select: vi.fn(() => ({
       from: () => ({
         where: () => ({
-          limit: async () => [{ id: 'other-conv', workspaceId: 'workspace-1' }],
+          limit: async () => [
+            { id: 'other-conv', workspaceId: 'workspace-1', access: options.access },
+          ],
           // Registry purge's tracked-rows check: untrack always ran first, so none remain.
           all: () => [],
         }),
@@ -150,6 +154,17 @@ describe('createConversation', () => {
     );
     expect(db.inserted[0]).toMatchObject({ cwd: '/work/repo', workspacePath: '/work/repo' });
   });
+
+  it.each(['acp', 'pty'] as const)(
+    'inherits task access for a later %s conversation',
+    async (type) => {
+      const access = { version: '1' as const, preset: 'staging' };
+      const db = fakeDatabase({ access });
+      await createConversation({ ...baseParams, type }, dependencies({ db: db as never }));
+      expect(hostConversations.create.mock.calls[0][0]).toMatchObject({ config: { access, type } });
+      expect(db.inserted[0]).toMatchObject({ config: { access, type } });
+    }
+  );
 
   it('stores provider-native ACP configuration defaults', async () => {
     await createConversation(

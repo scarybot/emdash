@@ -90,6 +90,12 @@ export async function prepareCreateTask(
   if (!attached.success) return err(projectUnavailable(attached.error));
   const project = attached.data;
 
+  const access = params.taskConfig.access;
+  if (access && project.host.type !== 'local')
+    return err({
+      type: 'provision-failed',
+      message: 'Task access presets require a local project.',
+    });
   const { workspaceConfig } = params;
   const initialStatus: TaskLifecycleStatus = params.taskConfig.initialStatus ?? 'in_progress';
 
@@ -263,6 +269,7 @@ export async function prepareCreateTask(
         ? {
             version: '1',
             type: 'acp',
+            ...(access && { access }),
             ...(ic.sessionMcp && { sessionMcp: ic.sessionMcp }),
             ...(ic.options && { options: ic.options }),
             ...(ic.autoApprove !== undefined && { autoApprove: ic.autoApprove }),
@@ -272,6 +279,7 @@ export async function prepareCreateTask(
         : {
             version: '1',
             type: 'pty',
+            ...(access && { access }),
             ...(ic.sessionMcp && { sessionMcp: ic.sessionMcp }),
             ...(ic.autoApprove !== undefined && { autoApprove: ic.autoApprove }),
             ...(ic.initialPrompt?.trim() && { initialPrompt: ic.initialPrompt.trim() }),
@@ -358,6 +366,7 @@ export function commitCreateTask(
       status: initialStatus,
       workspaceId,
       linkedIssue: params.taskConfig.linkedIssue ?? null,
+      access: params.taskConfig.access ?? null,
       type: 'task',
       updatedAt: sql`CURRENT_TIMESTAMP`,
       statusChangedAt: sql`CURRENT_TIMESTAMP`,

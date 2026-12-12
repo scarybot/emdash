@@ -65,7 +65,7 @@ export async function createConversation(
     .limit(1);
 
   const [taskRow] = await database
-    .select({ workspaceId: tasks.workspaceId })
+    .select({ workspaceId: tasks.workspaceId, access: tasks.access })
     .from(tasks)
     .where(eq(tasks.id, params.taskId))
     .limit(1);
@@ -95,6 +95,7 @@ export async function createConversation(
       ? {
           version: '1',
           type: 'acp',
+          ...(taskRow?.access && { access: taskRow.access }),
           ...(params.sessionMcp && { sessionMcp: params.sessionMcp }),
           ...(params.options && { options: params.options }),
           ...(initialQueue?.length && { initialQueue }),
@@ -102,6 +103,7 @@ export async function createConversation(
       : {
           version: '1',
           type: 'pty',
+          ...(taskRow?.access && { access: taskRow.access }),
           ...(params.sessionMcp && { sessionMcp: params.sessionMcp }),
           ...(params.autoApprove !== undefined && { autoApprove: params.autoApprove }),
           ...(params.model && { model: params.model }),

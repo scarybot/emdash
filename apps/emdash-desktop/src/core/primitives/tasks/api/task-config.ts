@@ -9,7 +9,19 @@ const initialQueuePromptSchema = z.object({
   hiddenContext: z.string().optional(),
 });
 
+export const taskAccess = defineVersionedSchema()
+  .initial(
+    '1',
+    z.object({
+      version: z.literal('1'),
+      preset: z.string().trim().min(1).max(80).nullable(),
+    })
+  )
+  .build();
+export type TaskAccess = typeof taskAccess.Type;
+
 const v1Schema = z.object({
+  access: taskAccess.asNested().optional(),
   version: z.literal('1'),
   name: z.string(),
   linkedIssue: linkedIssue.asNested().optional(),

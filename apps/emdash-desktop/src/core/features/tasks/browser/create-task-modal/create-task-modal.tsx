@@ -1,7 +1,7 @@
 import type { PullRequest } from '@emdash/plugins/pull-requests/schemas';
 import { Dialog } from '@emdash/ui/react/primitives';
 import { observer } from 'mobx-react-lite';
-import { useMemo } from 'react';
+import { useMemo, useCallback, useState } from 'react';
 import {
   issueTerms,
   preferredIssueProvider,
@@ -14,6 +14,7 @@ import {
   getProjectViewStore,
   projectData as selectProjectData,
 } from '@core/features/projects/api/browser/stores/project-selectors';
+import { TaskAccessPicker } from '@core/features/settings/contributions/browser/task-access-picker';
 import { getGitRepositoryStore } from '@core/features/source-control/api/browser/stores/source-control-selectors';
 import { useProjectGitContext } from '@core/features/tasks/api/browser/create-task-modal/use-project-git-context';
 import {
@@ -34,6 +35,7 @@ import { ConfirmButton } from '@core/primitives/keybindings/browser/confirm-butt
 import { defineModal } from '@core/primitives/modals/react';
 import { useNavigate } from '@core/primitives/navigation/browser/navigation-hooks';
 import { getNavigation } from '@core/primitives/navigation/browser/navigation-selectors';
+import type { TaskAccess } from '@core/primitives/tasks/api/task-config';
 import { createTaskModalDefaults, type CreateTaskStrategy } from './create-task-modal-defaults';
 import { LinkedEntitySection } from './linked-entity-section';
 import { TaskNameField } from './task-name-field';
@@ -118,10 +120,20 @@ export const CreateTaskModal = observer(function CreateTaskModal({
 
   const { includeIssueContextByDefault } = useTaskSettings();
   const initialConversation = useInitialConversationState(selectedProjectId);
+  const [access, setAccess] = useState<TaskAccess>();
+  const { setSessionMcp, connectionId } = initialConversation;
+  const chooseAccess = useCallback(
+    (next: TaskAccess | undefined) => {
+      setAccess(next);
+      setSessionMcp?.(undefined);
+    },
+    [setSessionMcp]
+  );
   const { navigate } = useNavigate();
 
   const { handleCreateTask, canCreate } = useCreateTaskCallback({
     selectedProjectId,
+    access: connectionId ? undefined : access,
     state,
     initialConversation,
     navigate,
@@ -161,6 +173,9 @@ export const CreateTaskModal = observer(function CreateTaskModal({
       <Dialog.Body>
         <div className="flex w-full flex-col gap-5">
           <TaskNameField state={state.taskName} />
+          {!connectionId && selectedProjectId && (
+            <TaskAccessPicker key={selectedProjectId} value={access} onChange={chooseAccess} />
+          )}
           <LinkedEntitySection
             state={state}
             hasAnyIssueIntegration={hasAnyIssueIntegration}
@@ -194,10 +209,12 @@ export const CreateTaskModal = observer(function CreateTaskModal({
                     <>
                       <ConversationField />
                       {!initialConversation.connectionId &&
+                        access?.preset &&
                         initialConversation.provider &&
                         initialConversation.setSessionMcp && (
                           <SessionMcpPicker
-                            key={initialConversation.provider}
+                            key={JSON.stringify([initialConversation.provider, access.preset])}
+                            taskPreset={access.preset}
                             providerId={initialConversation.provider}
                             value={initialConversation.sessionMcp}
                             onChange={initialConversation.setSessionMcp}
