@@ -1,6 +1,7 @@
 import { sessionMcpSchema } from '@emdash/core/primitives/session-containers/api';
 import { defineVersionedSchema } from '@emdash/core/primitives/versioned-schema/api';
 import z from 'zod';
+import { taskAccess } from '@core/primitives/tasks/api/task-config';
 
 const conversationConfigV0Schema = z.object({
   autoApprove: z.boolean().optional(),
@@ -17,6 +18,7 @@ const initialQueuePromptSchema = z.object({
 });
 
 const ptyConfigV1 = z.object({
+  access: taskAccess.asNested().optional(),
   sessionMcp: sessionMcpSchema.optional(),
   version: z.literal('1'),
   type: z.literal('pty'),
@@ -28,6 +30,7 @@ const ptyConfigV1 = z.object({
 });
 
 const acpConfigV1 = z.object({
+  access: taskAccess.asNested().optional(),
   sessionMcp: sessionMcpSchema.optional(),
   options: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   version: z.literal('1'),

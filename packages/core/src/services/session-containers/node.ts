@@ -34,12 +34,20 @@ export async function saveContainerSettings(path: string, value: ContainerSettin
   });
   await rename(temporary, path);
 }
-export async function activePolicy(path?: string): Promise<SessionPolicy | undefined> {
-  if (!path) return;
+export async function activePolicy(
+  path?: string,
+  taskPreset?: string | null
+): Promise<SessionPolicy | undefined> {
+  if (taskPreset === null) return;
+  if (!path) {
+    if (taskPreset !== undefined) throw new Error('Task access presets require a local project.');
+    return;
+  }
   const { active, presets, templates } = await readContainerSettings(path);
-  if (active === null) return;
-  const preset = presets.find((item) => item.name === active);
-  if (!preset) throw new Error('Missing container preset');
+  const selected = taskPreset === undefined ? active : taskPreset;
+  if (selected === null) return;
+  const preset = presets.find((item) => item.name === selected);
+  if (!preset) throw new Error('Restore the missing task access preset: ' + selected);
   return { preset, template: templates.find((item) => item.name === preset.aws?.template) };
 }
 

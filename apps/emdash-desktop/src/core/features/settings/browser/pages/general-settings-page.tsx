@@ -23,6 +23,9 @@ export function GeneralSettingsPage() {
         title="General"
         description="Manage your account, app updates, and task preferences."
       />
+      <SettingsSection title="Session containers">
+        <SessionContainers />
+      </SettingsSection>
       <SettingsSection>
         <AccountTab />
       </SettingsSection>
@@ -32,9 +35,6 @@ export function GeneralSettingsPage() {
       </SettingsSection>
       <SettingsSection title="Notifications" bare>
         <NotificationSettingsCard />
-      </SettingsSection>
-      <SettingsSection title="Session containers">
-        <SessionContainers />
       </SettingsSection>
       <SettingsSection title="Preferences">
         <AutoGenerateTaskNamesRow />

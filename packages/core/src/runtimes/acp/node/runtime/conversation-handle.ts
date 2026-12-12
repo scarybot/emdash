@@ -577,6 +577,9 @@ export class ConversationHandle {
         conversationId: this.conversationId,
         providerId: this.descriptor.providerId,
         cwd: this.descriptor.cwd,
+        ...(this.descriptor.containerPreset !== undefined && {
+          containerPreset: this.descriptor.containerPreset,
+        }),
         ...(this.descriptor.sessionMcp && { sessionMcp: this.descriptor.sessionMcp }),
         sessionId,
         unstarted,

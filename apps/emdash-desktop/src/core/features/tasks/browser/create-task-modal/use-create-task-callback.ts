@@ -4,11 +4,13 @@ import type { InitialConversationState } from '@core/features/tasks/contribution
 import { taskViewDef } from '@core/features/tasks/contributions/views';
 import { log } from '@core/primitives/logging/browser/logger';
 import type { NavigateFnTyped } from '@core/primitives/navigation/browser/navigation-hooks';
+import type { TaskAccess } from '@core/primitives/tasks/api/task-config';
 import { buildInitialConversation, deriveInitialStatus } from './build-create-task-params';
 import type { CreateTaskState } from './use-create-task-state';
 
 interface UseCreateTaskCallbackParams {
   selectedProjectId: string | undefined;
+  access?: TaskAccess;
   state: CreateTaskState;
   initialConversation: InitialConversationState;
   navigate: NavigateFnTyped;
@@ -17,13 +19,18 @@ interface UseCreateTaskCallbackParams {
 
 export function useCreateTaskCallback({
   selectedProjectId,
+  access,
   state,
   initialConversation,
   navigate,
   onCreated,
 }: UseCreateTaskCallbackParams): { handleCreateTask: () => void; canCreate: boolean } {
   const submitting = useRef(false);
-  const canCreate = !!selectedProjectId && state.isValid && initialConversation.settingsReady;
+  const canCreate =
+    !!(initialConversation.connectionId || access) &&
+    !!selectedProjectId &&
+    state.isValid &&
+    initialConversation.settingsReady;
 
   const handleCreateTask = useCallback(async () => {
     if (!selectedProjectId || !canCreate || submitting.current) return;
@@ -45,6 +52,7 @@ export function useCreateTaskCallback({
         projectId: selectedProjectId,
         taskConfig: {
           version: '1',
+          ...(access && { access }),
           name: state.taskName.effectiveTaskName,
           linkedIssue: state.linkedType === 'issue' ? (state.linkedIssue ?? undefined) : undefined,
           initialStatus: deriveInitialStatus(state.linkedType, state.linkedPR),
@@ -56,7 +64,7 @@ export function useCreateTaskCallback({
 
     navigate(taskViewDef({ projectId: selectedProjectId, taskId: id }));
     onCreated();
-  }, [selectedProjectId, state, initialConversation, navigate, onCreated, canCreate]);
+  }, [access, selectedProjectId, state, initialConversation, navigate, onCreated, canCreate]);
 
   return { handleCreateTask: () => void handleCreateTask(), canCreate };
 }

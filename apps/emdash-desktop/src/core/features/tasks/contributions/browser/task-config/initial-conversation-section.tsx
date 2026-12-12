@@ -56,7 +56,7 @@ type RenderMentionIcon = NonNullable<Parameters<typeof ChatComposer>[0]['renderM
 
 export type InitialConversationState = {
   sessionMcp?: SessionMcp;
-  setSessionMcp?: (value: SessionMcp) => void;
+  setSessionMcp?: (value: SessionMcp | undefined) => void;
   provider: AgentProviderId | null;
   setProvider: (provider: AgentProviderId | null) => void;
   /** The provider may still change once the host's installed agents are known. */

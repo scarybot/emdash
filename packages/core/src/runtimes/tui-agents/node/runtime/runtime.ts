@@ -692,9 +692,12 @@ export class TuiAgentsRuntime {
     const prompt = isResuming ? undefined : config.input.initialPrompt;
     // Off Windows only its length decides the prompt's form, so a long prompt goes to a file before
     // the launch is planned: planned with it inline, the launch may exceed the argument limit.
-    const policy = this.deps.containerSettingsPath
-      ? await activePolicy(this.deps.containerSettingsPath)
-      : undefined;
+    let policy;
+    try {
+      policy = await activePolicy(this.deps.containerSettingsPath, config.input.containerPreset);
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : 'Could not load task access settings.');
+    }
     const { sessionMcp } = config.input;
     if (sessionMcp && policy?.preset.name !== sessionMcp.preset)
       return fail('Restore the original container preset for this conversation.');

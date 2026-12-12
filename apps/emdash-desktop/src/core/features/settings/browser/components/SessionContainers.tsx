@@ -103,7 +103,12 @@ function Choice({
     </div>
   );
 }
-export function SessionContainers() {
+type TaskEditor = {
+  source: ContainerPreset | undefined;
+  saved: (config: ContainerSettings, name: string) => void;
+};
+export function SessionContainers({ taskEditor }: { taskEditor?: TaskEditor } = {}) {
+  const [source] = useState(taskEditor?.source);
   const [presets, setPresets] = useState<Draft[]>([]);
   const [index, setIndex] = useState(0);
   const [active, setActive] = useState(-1);
@@ -111,20 +116,34 @@ export function SessionContainers() {
   const [contexts, setContexts] = useState<string[]>([]);
   const [status, setStatus] = useState('Loading settings…');
   const [saving, setSaving] = useState(false);
-  function load(value: ContainerSettings) {
-    const selected = value.presets.findIndex((p) => p.name === value.active);
-    setPresets((value.presets.length ? value.presets : [defaultPreset]).map(draft));
-    setActive(selected);
-    setIndex(Math.max(0, selected));
-    setTemplates(json(value.templates));
-    setStatus('');
-  }
+  const forTask = !!taskEditor;
   useEffect(() => {
+    function load(value: ContainerSettings) {
+      const selected = value.presets.findIndex((p) => p.name === value.active);
+      if (forTask) {
+        const copy = source ?? defaultPreset;
+        setPresets([
+          draft({
+            ...copy,
+            name: source
+              ? copy.name + ' copy'
+              : value.presets.length
+                ? 'Preset ' + (value.presets.length + 1)
+                : copy.name,
+          }),
+        ]);
+      } else setPresets((value.presets.length ? value.presets : [defaultPreset]).map(draft));
+      setActive(forTask ? -1 : selected);
+      setIndex(forTask ? 0 : Math.max(0, selected));
+      setTemplates(json(value.templates));
+      setStatus('');
+    }
+
     void getAppSettingsClient()
       .then((c) => c.getContainers())
       .then(load)
       .catch(() => setStatus('Could not load session container settings.'));
-  }, []);
+  }, [forTask, source]);
   const p = presets[index];
   if (!p) return <p role="status">{status}</p>;
   const edit = (patch: Partial<Draft>) => {
@@ -163,20 +182,31 @@ export function SessionContainers() {
   async function save() {
     setSaving(true);
     try {
-      const result = containerSettingsSchema.safeParse({
-        active: presets[active]?.name ?? null,
-        presets: presets.map(parseDraft),
-        templates: JSON.parse(templates),
-      });
+      const client = await getAppSettingsClient();
+      const previous = taskEditor ? await client.getContainers() : undefined;
+      const result = containerSettingsSchema.safeParse(
+        previous
+          ? {
+              ...previous,
+              presets: [...previous.presets, parseDraft(p)],
+            }
+          : {
+              active: presets[active]?.name ?? null,
+              presets: presets.map(parseDraft),
+              templates: JSON.parse(templates),
+            }
+      );
       if (!result.success) {
         const issue = result.error.issues[0];
         setStatus(issue.path.join('.') + ' ' + issue.message);
         return;
       }
-      await (await getAppSettingsClient()).saveContainers(result.data);
-      setStatus(
-        'Saved. New local agent processes will use ' + (result.data.active ?? 'the host') + '.'
-      );
+      await client.saveContainers(result.data);
+      if (taskEditor) {
+        taskEditor.saved(result.data, p.name.trim());
+        return;
+      }
+      setStatus('Saved. Default for new tasks is ' + (result.data.active ?? 'the host') + '.');
     } catch (error) {
       setStatus(
         error instanceof SyntaxError
@@ -213,7 +243,7 @@ export function SessionContainers() {
     }
   }
   const names = presets.map((item, i) => i + 1 + ' · ' + item.name);
-  const current = presets[active];
+  const current = taskEditor ? p : presets[active];
   function templateNames(): string[] {
     try {
       const values: unknown = JSON.parse(templates);
@@ -229,64 +259,74 @@ export function SessionContainers() {
 
   return (
     <fieldset disabled={saving} className="grid gap-4 p-4 text-sm">
-      <p className="text-muted-foreground">
-        Applies to newly launched local chat and terminal agents. Existing processes, SSH hosts,
-        ordinary terminals and lifecycle scripts keep their current environment. Turn off tmux for
-        container agents.
-      </p>
-      <Choice
-        label="Run new agents in"
-        value={names[active] ?? 'Host'}
-        options={['Host', ...names]}
-        change={(name) => {
-          const i = names.indexOf(name);
-          setActive(i);
-          if (i >= 0) setIndex(i);
-          setStatus('');
-        }}
-      />
-      <details open={active >= 0 || undefined}>
-        <summary className="cursor-pointer font-medium">Manage presets</summary>
-        <div className="mt-4 grid gap-3">
+      {!taskEditor && (
+        <>
+          <p className="text-muted-foreground">
+            Choose a default for new tasks. Each local task can choose a different preset. Editing a
+            saved preset affects future launches in all tasks that use it. Disable tmux for
+            container agents.
+          </p>
           <Choice
-            label="Editing"
-            value={names[index]}
-            options={names}
-            change={(name) => setIndex(names.indexOf(name))}
+            label="Default for new tasks"
+            value={names[active] ?? 'Host'}
+            options={['Host', ...names]}
+            change={(name) => {
+              const i = names.indexOf(name);
+              setActive(i);
+              if (i >= 0) setIndex(i);
+              setStatus('');
+            }}
           />
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="xs"
-              onClick={() => {
-                setPresets([
-                  ...presets,
-                  draft({ ...defaultPreset, name: 'Preset ' + (presets.length + 1) }),
-                ]);
-                setIndex(presets.length);
-                setStatus('');
-              }}
-            >
-              New preset
-            </Button>
-            <Button
-              variant="secondary"
-              size="xs"
-              disabled={index === active}
-              onClick={() => {
-                setPresets(
-                  presets.length === 1
-                    ? [draft(defaultPreset)]
-                    : presets.filter((_, i) => i !== index)
-                );
-                setIndex(0);
-                if (active > index) setActive(active - 1);
-                setStatus('');
-              }}
-            >
-              {presets.length === 1 ? 'Reset preset' : 'Remove preset'}
-            </Button>
-          </div>
+        </>
+      )}
+      <details open={!!taskEditor || active >= 0 || undefined}>
+        <summary className="cursor-pointer font-medium">
+          {taskEditor ? 'New task preset' : 'Manage presets'}
+        </summary>
+        <div className="mt-4 grid gap-3">
+          {!taskEditor && (
+            <>
+              <Choice
+                label="Editing"
+                value={names[index]}
+                options={names}
+                change={(name) => setIndex(names.indexOf(name))}
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => {
+                    setPresets([
+                      ...presets,
+                      draft({ ...defaultPreset, name: 'Preset ' + (presets.length + 1) }),
+                    ]);
+                    setIndex(presets.length);
+                    setStatus('');
+                  }}
+                >
+                  New preset
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={index === active}
+                  onClick={() => {
+                    setPresets(
+                      presets.length === 1
+                        ? [draft(defaultPreset)]
+                        : presets.filter((_, i) => i !== index)
+                    );
+                    setIndex(0);
+                    if (active > index) setActive(active - 1);
+                    setStatus('');
+                  }}
+                >
+                  {presets.length === 1 ? 'Reset preset' : 'Remove preset'}
+                </Button>
+              </div>
+            </>
+          )}
           {field('name', 'Preset name')}
           {field('image', 'Agent image')}
           {toggle('pod', 'Launch a Kubernetes pod')}
@@ -349,59 +389,63 @@ export function SessionContainers() {
           </details>
         </div>
       </details>
-      <details>
-        <summary className="cursor-pointer font-medium">AWS session templates</summary>
-        <label className="mt-3 grid gap-1">
-          Named role and session policy templates (JSON)
-          <Textarea
-            rows={9}
-            className="font-mono text-xs"
-            value={templates}
-            onChange={(e) => {
-              setTemplates(e.target.value);
-              setStatus('');
-            }}
-          />
-        </label>
-        <Button
-          size="xs"
-          variant="secondary"
-          onClick={() => {
-            try {
-              const list = JSON.parse(templates);
-              if (!Array.isArray(list)) throw new Error();
-              setTemplates(
-                json([
-                  ...list,
-                  {
-                    name: 'List buckets',
-                    roleArn: 'arn:aws:iam::123456789012:role/Agent',
-                    policy: {
-                      Version: '2012-10-17',
-                      Statement: [
-                        { Effect: 'Allow', Action: ['s3:ListAllMyBuckets'], Resource: ['*'] },
-                      ],
+      {!taskEditor && (
+        <details>
+          <summary className="cursor-pointer font-medium">AWS session templates</summary>
+          <label className="mt-3 grid gap-1">
+            Named role and session policy templates (JSON)
+            <Textarea
+              rows={9}
+              className="font-mono text-xs"
+              value={templates}
+              onChange={(e) => {
+                setTemplates(e.target.value);
+                setStatus('');
+              }}
+            />
+          </label>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => {
+              try {
+                const list = JSON.parse(templates);
+                if (!Array.isArray(list)) throw new Error();
+                setTemplates(
+                  json([
+                    ...list,
+                    {
+                      name: 'List buckets',
+                      roleArn: 'arn:aws:iam::123456789012:role/Agent',
+                      policy: {
+                        Version: '2012-10-17',
+                        Statement: [
+                          { Effect: 'Allow', Action: ['s3:ListAllMyBuckets'], Resource: ['*'] },
+                        ],
+                      },
                     },
-                  },
-                ])
-              );
-              setStatus('Replace the example role ARN before use.');
-            } catch {
-              setStatus('Enter AWS templates as a JSON array.');
-            }
-          }}
-        >
-          Add sample template
-        </Button>
-      </details>
+                  ])
+                );
+                setStatus('Replace the example role ARN before use.');
+              } catch {
+                setStatus('Enter AWS templates as a JSON array.');
+              }
+            }}
+          >
+            Add sample template
+          </Button>
+        </details>
+      )}
       {current?.pod && current.admin && (
-        <p role="alert">Every new local agent will have cluster-admin in {current.context}.</p>
+        <p role="alert">This preset grants cluster-admin in {current.context}.</p>
       )}
       {current?.profile && !current.template && (
         <p role="alert">Agents will receive the full temporary permissions of {current.profile}.</p>
       )}
       <div className="flex items-center gap-3">
-        <Button onClick={() => void save()}>Save container settings</Button>
+        <Button onClick={() => void save()}>
+          {taskEditor ? 'Save and use for task' : 'Save container settings'}
+        </Button>
         <span role="status">{status}</span>
       </div>
     </fieldset>

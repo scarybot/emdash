@@ -86,6 +86,7 @@ function makeTaskRow(values: Partial<TaskRow>): TaskRow {
     sourceBranch: values.sourceBranch ?? null,
     taskBranch: values.taskBranch ?? null,
     linkedIssue: values.linkedIssue ?? null,
+    access: values.access ?? null,
     archivedAt: values.archivedAt ?? null,
     deletedAt: values.deletedAt ?? null,
     createdAt: values.createdAt ?? '2026-05-18 12:00:00',
@@ -997,6 +998,28 @@ describe('createTask', () => {
         workspace: { kind: 'new-worktree' as const },
       },
     };
+
+    it.each(['acp', 'pty'] as const)(
+      'stores task access on both the task and its first %s conversation',
+      async (type) => {
+        const { captured } = setupTransactionMock();
+        const access = { version: '1' as const, preset: 'staging' };
+        const result = await createTask(db, projects, hostIsReachable, {
+          ...worktreeParams,
+          taskConfig: {
+            ...worktreeParams.taskConfig,
+            access,
+            initialConversation: { ...worktreeParams.taskConfig.initialConversation, type },
+          },
+        });
+        expect(result.success).toBe(true);
+        expect(captured[0]).toMatchObject({ access });
+        expect(hostConversations.create.mock.calls[0][0]).toMatchObject({
+          config: { access, type },
+        });
+        await settleCreation((captured[1] as { id: string }).id);
+      }
+    );
 
     it('registers the record on the host before the desktop commit, path frozen and prompt in config', async () => {
       const { captured } = setupTransactionMock();

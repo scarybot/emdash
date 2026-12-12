@@ -155,7 +155,7 @@ The wire contract is versioned with a single [semver](https://semver.org) string
 [`packages/core/src/workspace-server/versions/index.ts`](../../packages/core/src/workspace-server/versions/index.ts):
 
 ```ts
-export const PROTOCOL_VERSION = '13.5.0';
+export const PROTOCOL_VERSION = '13.6.0';
 ```
 
 ### What each component means
@@ -313,6 +313,8 @@ Minors in protocol 13, and what each introduced:
   `ungrouped: true`, leaving provider groups, order and choice values intact.
 
 - **13.5** adds optional sessionMcp selections to ACP and TUI launch inputs. Only desktop-local container sessions send selections.
+
+- **13.6** adds an optional container preset to local ACP and TUI launches. A null value selects the host. An omitted value keeps the previous default behavior.
 
 A server below 13.3 ignores the optional environment fields and cannot serve the two 13.3
 procedures; against it the Settings → MCP list fails to load. The first release with protocol 13

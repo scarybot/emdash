@@ -6,15 +6,20 @@ import { getMcpClient } from '@core/features/mcp/api/browser/client';
 import { getSessionMcpProfiles } from '@core/features/settings/api/browser/app-settings-client';
 
 type Catalog = { preset: string; names: string[]; profiles: Pick<McpProfile, 'name' | 'server'>[] };
-type Props = { providerId: string; value?: SessionMcp; onChange: (value: SessionMcp) => void };
+type Props = {
+  taskPreset?: string | null;
+  providerId: string;
+  value?: SessionMcp;
+  onChange: (value: SessionMcp) => void;
+};
 
-export function SessionMcpPicker({ providerId, value, onChange }: Props) {
+export function SessionMcpPicker({ taskPreset, providerId, value, onChange }: Props) {
   const [catalog, setCatalog] = useState<Catalog>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const settings = await getSessionMcpProfiles(providerId);
+      const settings = await getSessionMcpProfiles(providerId, taskPreset);
       if (!settings || cancelled) return;
       const result = await (
         await getMcpClient()
@@ -35,7 +40,7 @@ export function SessionMcpPicker({ providerId, value, onChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [providerId]);
+  }, [providerId, taskPreset]);
   if (failed)
     return (
       <p role="status" className="text-muted-foreground text-xs">

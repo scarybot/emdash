@@ -29,6 +29,23 @@ const trayIconLabel =
 export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   // General
   {
+    id: 'session-containers',
+    label: 'Session containers',
+    tab: 'general',
+    description: 'Manage task access presets and permissions.',
+    keywords: [
+      'network',
+      'kubernetes',
+      'Docker',
+      'aws-vault',
+      'MCP profiles',
+      'CIDRs',
+      'RBAC',
+      'permissions',
+      'presets',
+    ],
+  },
+  {
     id: 'version',
     label: 'Version',
     tab: 'general',

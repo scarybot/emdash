@@ -21,6 +21,7 @@ import {
 import { linkedIssue } from '@core/primitives/linked-issues/api';
 import { providerAccountMeta } from '@core/primitives/provider-accounts/api';
 import { sshConnectionMetadata } from '@core/primitives/ssh/api';
+import { taskAccess } from '@core/primitives/tasks/api/task-config';
 import { workspaceConfig } from '@core/primitives/workspaces/api';
 import {
   workspaceCreateOutcome,
@@ -162,6 +163,7 @@ export const tasks = sqliteTable(
     sourceBranch: text('source_branch').$type<StoredBranch>(), // @deprecated — moved to workspaces.config (git.fromBranch)
     taskBranch: text('task_branch'), // @deprecated — use workspaces.config for provisioned branch identity
     linkedIssue: versionedJsonColumn(linkedIssue)('linked_issue'),
+    access: versionedJsonColumn(taskAccess)('session_access'),
     archivedAt: text('archived_at'), // null = active, timestamp = archived
     createdAt: text('created_at')
       .notNull()

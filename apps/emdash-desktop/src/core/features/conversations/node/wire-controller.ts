@@ -480,6 +480,7 @@ async function resolveConversationRuntimeTarget(
           cwd: workspacePath,
           sessionId: row.sessionId,
           options: acpConfig?.options,
+          ...(acpConfig?.access && { containerPreset: acpConfig.access.preset }),
           ...(acpConfig?.sessionMcp && { sessionMcp: acpConfig.sessionMcp }),
           ...(initialQueue && { initialQueue }),
           ...(Object.keys(processEnv).length > 0 ? { env: processEnv } : {}),

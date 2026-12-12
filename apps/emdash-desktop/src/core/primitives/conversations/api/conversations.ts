@@ -1,6 +1,7 @@
 import type { SessionMcp } from '@emdash/core/primitives/session-containers/api';
 import type { AgentProviderId } from '@emdash/plugins/agents/types';
 import type { AgentStatus } from '@core/primitives/agents/api';
+import type { TaskAccess } from '@core/primitives/tasks/api/task-config';
 
 export const MAX_CONVERSATION_TITLE_LENGTH = 100;
 
@@ -12,6 +13,7 @@ export type InitialQueuePrompt = {
 };
 
 export type Conversation = {
+  access?: TaskAccess;
   id: string;
   projectId: string;
   taskId: string;

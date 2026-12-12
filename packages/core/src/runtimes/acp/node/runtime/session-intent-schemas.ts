@@ -21,6 +21,7 @@ const retainedPresentationSchema = z.object({
 export const persistedIntentV1Schema = z.object({
   version: z.literal('1'),
   conversationId: z.string(),
+  containerPreset: z.string().trim().min(1).max(80).nullable().optional(),
   sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),

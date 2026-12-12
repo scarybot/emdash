@@ -75,9 +75,9 @@ export class SessionMaterializer {
       cwd: input.cwd,
       env: input.env,
     };
-    if (this.deps.containerSettingsPath) {
+    if (this.deps.containerSettingsPath || input.containerPreset !== undefined) {
       try {
-        const policy = await activePolicy(this.deps.containerSettingsPath);
+        const policy = await activePolicy(this.deps.containerSettingsPath, input.containerPreset);
         if (policy) connectionKey.isolation = { conversationId: input.conversationId, policy };
       } catch (error) {
         return acpErr.spawnFailed(toSerializedError(error));

@@ -9,6 +9,7 @@ import { transcriptPositionSchema, transcriptCoverageSchema } from './models/tra
 
 export const acpStartInputSchema = z.object({
   conversationId: z.string(),
+  containerPreset: z.string().trim().min(1).max(80).nullable().optional(),
   sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),
