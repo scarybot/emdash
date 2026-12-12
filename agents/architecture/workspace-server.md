@@ -155,7 +155,7 @@ The wire contract is versioned with a single [semver](https://semver.org) string
 [`packages/core/src/workspace-server/versions/index.ts`](../../packages/core/src/workspace-server/versions/index.ts):
 
 ```ts
-export const PROTOCOL_VERSION = '13.4.0';
+export const PROTOCOL_VERSION = '13.5.0';
 ```
 
 ### What each component means
@@ -311,6 +311,8 @@ Minors in protocol 13, and what each introduced:
   still-queued prompt. The desktop checks the current channel before either operation. A mixed
   select catalog is sent as groups for 13.3 readers. The picker unwraps only groups marked
   `ungrouped: true`, leaving provider groups, order and choice values intact.
+
+- **13.5** adds optional sessionMcp selections to ACP and TUI launch inputs. Only desktop-local container sessions send selections.
 
 A server below 13.3 ignores the optional environment fields and cannot serve the two 13.3
 procedures; against it the Settings → MCP list fails to load. The first release with protocol 13

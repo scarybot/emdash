@@ -123,3 +123,16 @@ export function invalidateAppSettingsKey<K extends AppSettingsKey>(key: K): void
   void queryClient.invalidateQueries({ queryKey: appSettingsMetaQueryKey(key) });
   void queryClient.invalidateQueries({ queryKey: appSettingsAllQueryKey });
 }
+
+export async function getSessionMcpProfiles(providerId: string) {
+  const config = await (await getAppSettingsClient()).getContainers();
+  const preset = config.presets.find((p) => p.name === config.active);
+  if (!preset) return null;
+  return {
+    preset: preset.name,
+    profiles:
+      preset.mcpProfiles
+        ?.filter((p) => p.provider === providerId)
+        .map(({ server, name }) => ({ server, name })) ?? [],
+  };
+}

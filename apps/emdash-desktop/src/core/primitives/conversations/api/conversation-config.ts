@@ -1,3 +1,4 @@
+import { sessionMcpSchema } from '@emdash/core/primitives/session-containers/api';
 import { defineVersionedSchema } from '@emdash/core/primitives/versioned-schema/api';
 import z from 'zod';
 
@@ -16,6 +17,7 @@ const initialQueuePromptSchema = z.object({
 });
 
 const ptyConfigV1 = z.object({
+  sessionMcp: sessionMcpSchema.optional(),
   version: z.literal('1'),
   type: z.literal('pty'),
   autoApprove: z.boolean().optional(),
@@ -26,6 +28,7 @@ const ptyConfigV1 = z.object({
 });
 
 const acpConfigV1 = z.object({
+  sessionMcp: sessionMcpSchema.optional(),
   options: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   version: z.literal('1'),
   type: z.literal('acp'),

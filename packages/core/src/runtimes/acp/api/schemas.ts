@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sessionMcpSchema } from '#primitives/session-containers/api';
 import { permissionDecisionSchema } from '#runtimes/acp/api/models/permissions';
 import { promptInputSchema, queuedPromptSchema } from '#runtimes/acp/api/models/prompt';
 import { transcriptTurnSchema } from '#runtimes/acp/api/models/turns';
@@ -8,6 +9,7 @@ import { transcriptPositionSchema, transcriptCoverageSchema } from './models/tra
 
 export const acpStartInputSchema = z.object({
   conversationId: z.string(),
+  sessionMcp: sessionMcpSchema.optional(),
   providerId: z.string(),
   cwd: z.string(),
   sessionId: z.string().nullable(),

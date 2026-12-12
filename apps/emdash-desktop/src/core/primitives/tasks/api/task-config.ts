@@ -1,3 +1,4 @@
+import { sessionMcpSchema } from '@emdash/core/primitives/session-containers/api';
 import { defineVersionedSchema } from '@emdash/core/primitives/versioned-schema/api';
 import z from 'zod';
 import { linkedIssue } from '@core/primitives/linked-issues/api';
@@ -16,6 +17,7 @@ const v1Schema = z.object({
     .object({
       id: z.string(),
       provider: z.string(),
+      sessionMcp: sessionMcpSchema.optional(),
       title: z.string().optional(),
       autoApprove: z.boolean().optional(),
       initialPrompt: z.string().optional(),

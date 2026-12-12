@@ -19,6 +19,14 @@
   the current Session activation and are not retained as configuration. Other provider diagnostics
   and ordinary failed MCP tool invocations remain unchanged; there is no health polling.
 
+## Container sessions
+
+The session picker lists enabled registrations for one provider. Conversation config and
+ACP resume intents retain only selection identifiers. The runtime resolves the current
+registration and profile via `packages/core/src/services/session-containers/mcp.ts`.
+ACP uses the existing transport conversion. Terminal agents use the provider writer
+against a temporary home. See [session configuration](../../docs/session-containers/README.md).
+
 ## Rules
 
 - do not assume all providers support the same MCP transport types

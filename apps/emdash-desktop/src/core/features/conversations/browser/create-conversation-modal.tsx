@@ -1,4 +1,5 @@
 import { formatHostRef } from '@emdash/core/primitives/host/api';
+import type { SessionMcp } from '@emdash/core/primitives/session-containers/api';
 import { Dialog, Field, Switch } from '@emdash/ui/react/primitives';
 import { observer } from 'mobx-react-lite';
 import { useCallback, useState } from 'react';
@@ -11,6 +12,7 @@ import { conversationRegistry } from '@core/features/conversations/api/browser/s
 import { useConversationLaunchSettings } from '@core/features/conversations/api/browser/use-conversation-launch-settings';
 import { useEffectiveProvider } from '@core/features/conversations/api/browser/use-effective-provider';
 import { ConversationTransportToggle } from '@core/features/conversations/contributions/browser/conversation-transport-toggle';
+import { SessionMcpPicker } from '@core/features/mcp/contributions/browser/session-mcp-picker';
 import { getProjectSshConnectionId } from '@core/features/projects/api/browser/stores/project-selectors';
 import { useModalController } from '@core/manifests/browser/modal-api';
 import { projectAvailabilityUi } from '@core/manifests/browser/project-availability-ui';
@@ -59,6 +61,13 @@ export const CreateConversationModal = observer(function CreateConversationModal
       )
     : 'Conversation';
 
+  const [sessionMcp, setSessionMcp] = useState<SessionMcp>();
+  const [previousProvider, setPreviousProvider] = useState(providerId);
+  if (previousProvider !== providerId) {
+    setPreviousProvider(providerId);
+    setSessionMcp(undefined);
+  }
+
   const handleProviderChange = useCallback(
     (next: typeof providerId) => {
       setProviderOverride(next);
@@ -92,6 +101,7 @@ export const CreateConversationModal = observer(function CreateConversationModal
         title,
         options: conversationType === 'acp' ? settings.acp.options : undefined,
         type: conversationType,
+        ...(!connectionId && sessionMcp && { sessionMcp }),
       });
       setIsSubmitting(false);
       complete({ conversationId: id, type: conversationType });
@@ -101,6 +111,8 @@ export const CreateConversationModal = observer(function CreateConversationModal
     }
   }, [
     conversationMgr,
+    sessionMcp,
+    connectionId,
     liveActionDisabledReason,
     createDisabled,
     launchSettings.ready,
@@ -139,6 +151,14 @@ export const CreateConversationModal = observer(function CreateConversationModal
               }
             />
           </Field.Root>
+          {!connectionId && providerId && (
+            <SessionMcpPicker
+              key={providerId}
+              providerId={providerId}
+              value={sessionMcp}
+              onChange={setSessionMcp}
+            />
+          )}
           {showAutoApproveToggle ? (
             <Field.Root>
               <div className="flex items-center gap-2">
