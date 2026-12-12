@@ -11,13 +11,20 @@ let serversRemotePromise: Promise<RemoteModel<typeof mcpContract.servers>> | und
 export function useInstalledMcpServersLiveModel(host: HostRef): {
   data: McpServer[];
   isLoading: boolean;
+  error: unknown;
+  refresh: () => Promise<void>;
 } {
   const key = useMemo(() => ({ host }), [host]);
   const state = useRemoteModelState(mcpContract.servers, getServersRemote, key, 'list', {
     initialValue: [],
   });
 
-  return { data: state.value ?? [], isLoading: state.isLoading };
+  return {
+    data: state.value ?? [],
+    isLoading: state.isLoading,
+    error: state.error,
+    refresh: state.refresh,
+  };
 }
 
 function getServersRemote(): Promise<RemoteModel<typeof mcpContract.servers>> {

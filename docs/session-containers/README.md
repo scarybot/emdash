@@ -57,7 +57,9 @@ container.
 ## Choose MCP servers for a conversation
 
 After selecting a container preset in **Create Task**, or when adding a conversation,
-choose the agent. Expand **MCP servers** to see that agent's enabled registrations.
+choose the agent. **MCP servers** lists that agent's enabled registrations. Search
+the list by server or profile when it has more than four servers. Open a server's
+menu to browse or search its profiles. **Turn all off** clears the selection.
 Each starts **Off**. Choose **Original** to share a registration including its configured
 credentials, or choose one named profile per registration. This choice applies only
 to the new conversation. It grants no extra network access. Allow the destination in
@@ -68,16 +70,22 @@ For example, to use a single Grafana stdio registration across two clusters:
 1. Register the `grafana` server for Codex. Install its command in the agent image.
    Keep cluster URLs and secrets out of command arguments, which all profiles reuse.
 2. In **Settings → General → Session containers → Manage presets**, edit the selected
-   preset. Under **MCP profiles**, select **Add two Grafana examples**. Adjust the
-   agent ID, registration name and environment keys for your server. Save.
+   preset. Under **MCP profiles**, select **Add profile from server**. Search for
+   Grafana and choose the Codex registration. Name the profile **staging**.
+   Select the suggested keys or use **Add mapping**. Map `GRAFANA_URL` to
+   `MCP_STAGING_URL` and `GRAFANA_SERVICE_ACCOUNT_TOKEN` to `MCP_STAGING_TOKEN`.
+   Duplicate the profile, name the copy **production**, and change both host
+   variables to the production names. Save the preset. To reuse an existing
+   connection elsewhere, choose **Copy profile from another preset**. Copies
+   can be edited independently.
 3. Make `MCP_STAGING_URL`, `MCP_STAGING_TOKEN`, `MCP_PRODUCTION_URL` and `MCP_PRODUCTION_TOKEN`
    available in the desktop user shell environment and restart Emdash. Keep these
    names out of the preset's forwarded variables.
 4. Choose **staging** in one conversation and **production** in another. Each profile
    replaces the entire registered environment. Use **Duplicate** to add another cluster.
 
-For HTTP or SSE, enable **HTTP or SSE** and supply the name of a variable holding the
-full endpoint URL. Provide replacement header mappings such as `Authorization=MCP_GRAFANA_AUTH`.
+For HTTP or SSE registrations, the form asks for a variable holding the full endpoint
+URL. Map each header to its host variable, such as `Authorization` to `MCP_GRAFANA_AUTH`.
 The source variable contains the complete header value, including any Bearer prefix.
 
 Emdash saves the preset, registration and profile names with the conversation and resolves

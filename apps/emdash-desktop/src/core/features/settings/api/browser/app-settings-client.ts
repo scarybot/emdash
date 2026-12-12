@@ -138,6 +138,6 @@ export async function getSessionMcpProfiles(providerId: string, taskPreset?: str
     profiles:
       preset.mcpProfiles
         ?.filter((p) => p.provider === providerId)
-        .map(({ server, name }) => ({ server, name })) ?? [],
+        .map(({ server, name, endpoint }) => ({ server, name, http: !!endpoint })) ?? [],
   };
 }

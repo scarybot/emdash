@@ -6,7 +6,12 @@ import {
 import { Button, Input, Select, Switch, Textarea } from '@emdash/ui/react/primitives';
 import { useEffect, useState } from 'react';
 import { getAppSettingsClient } from '@core/services/settings/api/client';
-import { profileDraft, parseProfile, SessionMcpProfiles } from './SessionMcpProfiles';
+import {
+  McpProfileError,
+  profileDraft,
+  parseProfile,
+  SessionMcpProfiles,
+} from './SessionMcpProfiles';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const words = (value: string) => value.split(/[\s,]+/).filter(Boolean);
@@ -109,6 +114,7 @@ type TaskEditor = {
 };
 export function SessionContainers({ taskEditor }: { taskEditor?: TaskEditor } = {}) {
   const [source] = useState(taskEditor?.source);
+  const [saved, setSaved] = useState<ContainerPreset[]>([]);
   const [presets, setPresets] = useState<Draft[]>([]);
   const [index, setIndex] = useState(0);
   const [active, setActive] = useState(-1);
@@ -119,6 +125,7 @@ export function SessionContainers({ taskEditor }: { taskEditor?: TaskEditor } = 
   const forTask = !!taskEditor;
   useEffect(() => {
     function load(value: ContainerSettings) {
+      setSaved(value.presets);
       const selected = value.presets.findIndex((p) => p.name === value.active);
       if (forTask) {
         const copy = source ?? defaultPreset;
@@ -206,14 +213,15 @@ export function SessionContainers({ taskEditor }: { taskEditor?: TaskEditor } = 
         taskEditor.saved(result.data, p.name.trim());
         return;
       }
+      setSaved(result.data.presets);
       setStatus('Saved. Default for new tasks is ' + (result.data.active ?? 'the host') + '.');
     } catch (error) {
       setStatus(
-        error instanceof SyntaxError
-          ? error.message.includes('MCP binding')
-            ? 'Check MCP mappings. Use one unique name=MCP_VARIABLE per line.'
-            : 'Check the JSON in adapters, API grants and AWS templates.'
-          : 'Could not save container settings.'
+        error instanceof McpProfileError
+          ? error.message
+          : error instanceof SyntaxError
+            ? 'Check the JSON in adapters, API grants and AWS templates.'
+            : 'Could not save container settings.'
       );
     } finally {
       setSaving(false);
@@ -380,6 +388,8 @@ export function SessionContainers({ taskEditor }: { taskEditor?: TaskEditor } = 
             />
           )}
           <SessionMcpProfiles
+            key={index}
+            saved={saved.filter((item) => item.name !== p.name)}
             profiles={p.mcpProfiles}
             onChange={(mcpProfiles) => edit({ mcpProfiles })}
           />
